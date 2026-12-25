@@ -263,11 +263,129 @@ final class TabAndEconomyHandlers {
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
         }
+        // ---- Character progression: level / rarity / skill / OS / present / LevelLink ----
+        if ("POST".equals(method) && "/api/character/levelups".equals(lower)) {
+            List<long[]> pairs = new ArrayList<>();
+            try {
+                Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
+                if (dec instanceof List<?>) {
+                    List<?> arr = (List<?>) dec;
+                    boolean singleRow = !arr.isEmpty()
+                        && arr.stream().allMatch(o -> o instanceof Number);
+                    if (singleRow) {
+                        pairs.add(new long[] { asLongObj(arr, 0, 0L), asLongObj(arr, 2, 0L) });
+                    } else {
+                        for (Object item : arr) {
+                            if (item instanceof List<?>) {
+                                List<?> row = (List<?>) item;
+                                pairs.add(new long[] { asLongObj(row, 0, 0L), asLongObj(row, 2, 0L) });
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            List<Object[]> present = store.levelUpCharacters(pairs);
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/levelup")) {
+            long charId = LocalServer.parseFirstLongInPath(lower);
+            int target = (int) parseLong(qp.get("tolevel"),
+                (long) store.getCharacterLevel(charId) + 1L);
+            Object[] chRow = store.levelUpCharacter(charId, target);
+            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/rarity/activate/")) {
+            long charId = LocalServer.parseFirstLongInPath(lower);
+            Object[] chRow = store.activateCharacterRarity(charId);
+            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/skills/") && lower.endsWith("/levelup")) {
+            long[] ids = parseTwoLongs(lower);
+            Object[] skRow = store.levelUpCharacterSkill(ids[0], ids[1]);
+            Object[] present = skRow != null ? new Object[] { skRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/operatingsystem/levelup")) {
+            long charId = LocalServer.parseFirstLongInPath(lower);
+            Object[] chRow = store.levelUpOperatingSystem(charId);
+            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
         if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/levelreset")) {
             long charId = LocalServer.parseFirstLongInPath(lower);
-            Object[] chRow = store.buildCharacterTag40(charId, 1);
+            Object[] chRow = store.resetCharacterLevel(charId);
             Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
             LocalServer.sendMsgPackOk(out, new Object[0], present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/characters/") && lower.endsWith("/present")) {
+            long charId = LocalServer.parseFirstLongInPath(lower);
+            List<long[]> gifts = new ArrayList<>();
+            try {
+                Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
+                if (dec instanceof List<?> && !((List<?>) dec).isEmpty()
+                    && ((List<?>) dec).get(0) instanceof List<?>) {
+                    for (Object gift : (List<?>) ((List<?>) dec).get(0)) {
+                        if (gift instanceof List<?>) {
+                            List<?> pair = (List<?>) gift;
+                            gifts.add(new long[] { asLongObj(pair, 0, 0L), asLongObj(pair, 1, 1L) });
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            Object[] chRow = store.presentToCharacter(charId, gifts);
+            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/actuators/") && lower.endsWith("/levelup")) {
+            long actuatorId = LocalServer.parseFirstLongInPath(lower);
+            Object[] actRow = store.levelUpActuator(actuatorId);
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[] { actRow }, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/levellink/open/")) {
+            int position = (int) LocalServer.parseFirstLongInPath(lower);
+            LocalServer.sendMsgPackOk(out, new Object[] { true },
+                store.openLevelLinkSlot(position), new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && "/api/character/levellink/unlock".equals(lower)) {
+            LocalServer.sendMsgPackOk(out, new Object[] { true },
+                store.unlockLevelLink(), new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && "/api/character/levellinks/lock".equals(lower)) {
+            LocalServer.sendMsgPackOk(out, new Object[] { true },
+                store.lockLevelLink(), new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.contains("/set/")) {
+            long[] ids = parseTwoLongs(lower);
+            LocalServer.sendMsgPackOk(out, new Object[] { true },
+                store.setLevelLinkSlot((int) ids[0], ids[1]), new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.endsWith("/remove")) {
+            int position = (int) LocalServer.parseFirstLongInPath(lower);
+            Object[] removed = store.removeLevelLinkSlot(position);
+            Object[] deleted = removed != null ? new Object[] { removed } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[0], deleted);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.endsWith("/cooltime/release")) {
+            int position = (int) LocalServer.parseFirstLongInPath(lower);
+            LocalServer.sendMsgPackOk(out, new Object[] { true },
+                store.releaseLevelLinkCoolTime(position), new Object[0]);
             return true;
         }
         if ("POST".equals(method) && "/api/party/save-parties".equals(lower)) {
@@ -497,7 +615,7 @@ final class TabAndEconomyHandlers {
             int n = Math.min(5, store.characters.size());
             for (int i = 0; i < n; i++) {
                 SaveStore.CharEntry c = store.characters.get(i);
-                showOff.add(new Object[] { i + 1, c.masterId, c.rarity, 100 });
+                showOff.add(new Object[] { i + 1, c.masterId, c.rarity, store.getCharacterLevel(c.id) });
             }
         }
         return new Object[] {
@@ -515,7 +633,7 @@ final class TabAndEconomyHandlers {
             int n = Math.min(5, store.characters.size());
             for (int i = 0; i < n; i++) {
                 SaveStore.CharEntry c = store.characters.get(i);
-                list.add(new Object[] { 0, null, c.masterId, 100, c.rarity });
+                list.add(new Object[] { 0, null, c.masterId, store.getCharacterLevel(c.id), c.rarity });
             }
             if (list.isEmpty()) {
                 list.add(new Object[] { 0, null, 100201L, 100, 3 });
