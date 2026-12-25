@@ -114,6 +114,14 @@ public final class LocalServer {
         }
     }
 
+    /** Reset episode progress on the running store; false if not started yet. */
+    public static boolean resetEpisodeProgress() {
+        LocalServer current = instance;
+        if (current == null) return false;
+        current.store.resetEpisodeProgress();
+        return true;
+    }
+
     public int getPort() {
         return serverSocket.getLocalPort();
     }

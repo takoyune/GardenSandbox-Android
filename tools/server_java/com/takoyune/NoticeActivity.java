@@ -61,7 +61,50 @@ public class NoticeActivity extends Activity {
             )
             .setCancelable(false)
             .setPositiveButton("Continue", (dialog, which) -> awaitServerAndLaunch())
+            .setNeutralButton("Reset Episode Progress", (dialog, which) -> showResetConfirmDialog())
             .show();
+    }
+
+    private void showResetConfirmDialog() {
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Reset Episode Progress")
+            .setMessage(
+                "Mark every episode as unread so you can play the story from the start?\n\n" +
+                "Only episode read marks and scene branches are reset. " +
+                "Characters, LevelLink, modules, and shop progress stay untouched.\n\n" +
+                "After resetting, episodes are only marked read when you read them."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Reset", (dialog, which) -> resetEpisodeProgressThenLaunch())
+            .setNegativeButton("Cancel", (dialog, which) -> showNoticeDialog())
+            .show();
+    }
+
+    private void resetEpisodeProgressThenLaunch() {
+        final CountDownLatch latch = serverReady;
+        new Thread(() -> {
+            try {
+                latch.await();
+            } catch (InterruptedException ignored) {
+            }
+            boolean reset = serverError == null && LocalServer.resetEpisodeProgress();
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!reset) {
+                    showErrorDialog(serverError != null ? serverError.getMessage()
+                        : "Local server is not ready yet.");
+                    return;
+                }
+                dismissActiveDialog();
+                activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Reset Episode Progress")
+                    .setMessage("Episode progress has been reset. Episodes will be marked read as you read them.")
+                    .setCancelable(false)
+                    .setPositiveButton("Continue", (dialog, which) -> awaitServerAndLaunch())
+                    .show();
+            });
+        }, "TakoYune-ResetEpisode").start();
     }
 
     private void awaitServerAndLaunch() {

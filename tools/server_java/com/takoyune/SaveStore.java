@@ -255,6 +255,9 @@ public final class SaveStore {
     private final Map<Long, int[]> savedModuleProgress = new HashMap<>(); // moduleId -> [tier, level]
     private final java.util.Random gearRng = new java.util.Random();
     public final Map<Long, Long> sceneBranchSelections = new TreeMap<>(); // branchMasterId -> selectionId
+    // false (default / old saves) = unlock-all: every episode counts as read.
+    // true = player reset episode progress; only episodes they read are marked.
+    public boolean manualEpisodeProgress = false;
     public final Map<Long, long[]> gachaWishes = new HashMap<>();
     public final Map<Long, Integer> exchangeCounts = new HashMap<>();
     public final Map<Long, Integer> shopBoughtCounts = new HashMap<>();
@@ -551,6 +554,12 @@ public final class SaveStore {
                 }
                 return;
             }
+            manualEpisodeProgress = text.contains("\"manualEpisodeProgress\":true");
+            if (manualEpisodeProgress) {
+                // Master parsing marked everything read (unlock-all); in manual
+                // mode only the persisted read set counts.
+                readEpisodeIds.clear();
+            }
             parseLongListSection(text, "readEpisodes", readEpisodeIds);
             parseLongMapSection(text, "sceneBranches", sceneBranchSelections);
             parseIntMapSection(text, "exchangeCounts", exchangeCounts);
@@ -698,6 +707,20 @@ public final class SaveStore {
         persistState();
     }
 
+    /**
+     * Opt-in reset of episode progress only: clears read flags (tag 7) and
+     * scene branch selections, then switches to manual episode progress so
+     * episodes are not auto-marked read again on restart. Locations (tag 75)
+     * stay unlocked and character/LevelLink/module/shop progress is untouched.
+     * Idempotent.
+     */
+    public synchronized void resetEpisodeProgress() {
+        manualEpisodeProgress = true;
+        readEpisodeIds.clear();
+        sceneBranchSelections.clear();
+        persistState();
+    }
+
     private synchronized void persistState() {
         if (saveFile == null) return;
         File parent = saveFile.getParentFile();
@@ -770,7 +793,7 @@ public final class SaveStore {
                     .append(g.effectMasterId).append(',').append(g.itemMasterId).append(']');
                 firstG = false;
             }
-            sb.append("]}");
+            sb.append("],\"manualEpisodeProgress\":").append(manualEpisodeProgress).append("}");
             fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
             fos.flush();
         } catch (IOException ignored) {
