@@ -1,0 +1,30 @@
+# Build artifacts, keys, and private APK builder tools (never commit)
+*.apk
+*.aab
+*.apks
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.dex
+*.class
+*.jar
+*.bin
+*.bundle
+*.neko
+*.astc*
+*.tmp
+*.log
+
+# Private source & local state
+tools/
+04-artifacts/
+cdn_cache/
+private_save.json
+.env
+.env.*
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
