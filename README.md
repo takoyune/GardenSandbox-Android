@@ -85,7 +85,7 @@ flowchart LR
 ## Installation
 
 1. Download the latest `MuvLuvGirlsGardenX_PrivateServer.apk` from **Releases**.
-2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.2.md](docs/RELEASE_NOTES_v1.0.2.md).
+2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.3.md](docs/RELEASE_NOTES_v1.0.3.md).
 3. Install on an Android 7.0+ (`arm64-v8a`) device.
    - *Already have the official APK installed?* Keep it — this uses a separate package ID (`com.takoyune.muvluvgg.priv`) and separate save data.
    - *Play Protect or Xiaomi/HyperOS warning?* Allow installing from unknown sources (or tap **Install** on the USB prompt if installing via ADB).
@@ -139,6 +139,7 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 
 ## Documentation
 
+- [Release Notes (v1.0.3 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.3.md)
 - [Release Notes (v1.0.2 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.2.md)
 - [Release Notes (v1.0.1 / Game 1.0.81)](docs/RELEASE_NOTES_1.0.81.md)
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md)
