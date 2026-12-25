@@ -378,7 +378,12 @@ final class TabAndEconomyHandlers {
         if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.endsWith("/remove")) {
             int position = (int) LocalServer.parseFirstLongInPath(lower);
             Object[] removed = store.removeLevelLinkSlot(position);
-            Object[] deleted = removed != null ? new Object[] { removed } : new Object[0];
+            Object[] deleted = removed != null
+                ? new Object[] {
+                    new Object[] { "LevelLinkSlot", 200000L + position },
+                    new Object[] { "LevelLinkSyncLevel", 210000L + position }
+                }
+                : new Object[0];
             LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[0], deleted);
             return true;
         }
