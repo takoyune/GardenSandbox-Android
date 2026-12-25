@@ -16,6 +16,10 @@
 
 ## Startup & Runtime Issues
 
+### "Disconnected" / Stuck on startup with Wi-Fi & mobile data OFF
+- Even though the game API server (`127.0.0.1:5055`), `master_data.bin`, and `1,115` story `.bin` scripts run locally inside the APK, the bundled **EROLabs SDK** still checks its remote endpoint resolver on launch (`Core.Initialize()` fails with `Cannot resolve destination host` when Android has no active network).
+- Keep Wi-Fi or mobile data **ON** while launching the app. Your game data and saves remain 100% local on `127.0.0.1:5055`.
+
 ### App closes or shows "Local Server Error"
 - Tap **Retry** on the error dialog.
 - Make sure another local app or VPN/proxy isn't blocking loopback port **`127.0.0.1:5055`**.
