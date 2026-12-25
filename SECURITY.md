@@ -10,7 +10,7 @@
 
 ## Excluded Private Assets
 
-Signing keys (`.jks`), APK builder scripts, embedded server source code, and compiled game binaries are intentionally excluded from this public repository.
+The APK patcher script, signing keys (`.jks`, `.keystore`), compiled game binaries (`.apk`, `.bin`, `.bundle`), and local caches/saves are intentionally excluded from this public repository. Embedded Java server source under `tools/server_java/` is public.
 
 ## Reporting a Vulnerability
 
