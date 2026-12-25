@@ -128,9 +128,6 @@ public final class SaveStore {
     public final Map<Long, Integer> locationMaxSeq = new TreeMap<>();
     public final List<Long> unlockFunctionIds = new ArrayList<>();
     public final List<Long> memoryIds = new ArrayList<>();
-    public final Map<Long, Boolean> memoryAvailableById = new HashMap<>(); // true=[Available], false=[Missing]
-    public final Map<Long, List<Long>> scenesByEpisode = new HashMap<>();
-    private final List<Object> masterRows;
     public final List<Long> homeBackgroundIds = new ArrayList<>();
     public final List<Long> homeSoundtrackIds = new ArrayList<>();
     public final List<Long> eventGroupIds = new ArrayList<>();
@@ -190,7 +187,6 @@ public final class SaveStore {
         byte[] ungz = MsgPack.gunzipIfNeeded(raw);
         List<Object> pkg = (List<Object>) MsgPack.decode(ungz);
         List<Object> rows = (List<Object>) pkg.get(0);
-        this.masterRows = rows;
         this.masterVersion = String.valueOf(pkg.get(1));
 
         parseMasterRows(rows);
@@ -240,14 +236,6 @@ public final class SaveStore {
                         int rarity = (int) asLong(row, 5, 5L);
                         if (rarity <= 0) rarity = 5;
                         characters.add(new CharEntry(cId, cId, baseId, rarity));
-                    }
-                    break;
-                }
-                case 13: { // SceneMaster: [0:Id, 1:EpisodeMasterId, ...]
-                    long scId = asLong(row, 0, 0L);
-                    long epId = asLong(row, 1, 0L);
-                    if (scId > 0 && epId > 0) {
-                        scenesByEpisode.computeIfAbsent(epId, k -> new ArrayList<>()).add(scId);
                     }
                     break;
                 }
@@ -736,13 +724,9 @@ public final class SaveStore {
             addTagged(objects, 75, loc.getKey(), loc.getKey(), loc.getValue(), loc.getValue(), now, 0);
         }
 
-        // Memory (tag 38) — stamp ReceivedAt so [Available] sorts before [Missing]
-        MsgPack.DateTimeOffsetUtc availAt = new MsgPack.DateTimeOffsetUtc(now.epochSeconds - 86400L, 0);
-        MsgPack.DateTimeOffsetUtc missingAt = new MsgPack.DateTimeOffsetUtc(now.epochSeconds - 1000L * 86400L, 0);
+        // Memory (tag 38)
         for (Long memId : memoryIds) {
-            Boolean avail = memoryAvailableById.get(memId);
-            MsgPack.DateTimeOffsetUtc stamp = (avail == null || avail) ? availAt : missingAt;
-            addTagged(objects, 38, memId, memId, stamp);
+            addTagged(objects, 38, memId, memId, now);
         }
 
         // Parties (tag 68), PartyCharacters (tag 69), PartyMemories (tag 70) — all 26 slots
@@ -1280,64 +1264,6 @@ public final class SaveStore {
 
     public synchronized String getMazeBgAsset(long mazeId) {
         return mazeBgAssets.getOrDefault(mazeId, "60020");
-    }
-
-    /**
-     * Annotates EpisodeMaster (Tag 8, 400000..599999) titles with "[Available] " / "[Missing] ",
-     * offsets Order (row[4]) so [Available] sorts first, records memory availability for Tag 38,
-     * and returns gzipped MessagePack [rows, masterVersion].
-     */
-    @SuppressWarnings("unchecked")
-    public synchronized byte[] buildAnnotatedMasterData(Set<Long> bundledSceneIds) throws IOException {
-        memoryAvailableById.clear();
-        for (Object entry : masterRows) {
-            if (!(entry instanceof List<?>)) continue;
-            List<Object> pair = (List<Object>) entry;
-            if (pair.size() < 2 || !(pair.get(0) instanceof Number) || !(pair.get(1) instanceof List<?>)) continue;
-            if (((Number) pair.get(0)).intValue() != 8) continue; // EpisodeMaster
-            List<Object> row = (List<Object>) pair.get(1);
-            if (row.size() < 4) continue;
-            long epId = asLong(row, 0, 0L);
-            if (epId < 400_000L || epId >= 600_000L) continue;
-            List<Long> epScenes = scenesByEpisode.get(epId);
-            if (epScenes == null || epScenes.isEmpty()) continue;
-
-            boolean allAvailable = true;
-            for (Long scId : epScenes) {
-                if (!bundledSceneIds.contains(scId)) {
-                    allAvailable = false;
-                    break;
-                }
-            }
-            String prefix = allAvailable ? "[Available] " : "[Missing] ";
-            String title = row.get(3) != null ? String.valueOf(row.get(3)) : "";
-            int targetIdx = !title.trim().isEmpty() ? 3 : 2;
-            String cur = row.get(targetIdx) != null ? String.valueOf(row.get(targetIdx)) : "";
-            if (!cur.startsWith("[Available] ") && !cur.startsWith("[Missing] ")
-                && !cur.startsWith("[Local] ") && !cur.startsWith("[GitHub] ")) {
-                row.set(targetIdx, prefix + cur);
-            }
-            if (row.size() > 4 && row.get(4) instanceof Number) {
-                long origOrder = ((Number) row.get(4)).longValue();
-                if (origOrder >= 0L && origOrder < 100_000L) {
-                    row.set(4, (allAvailable ? 0L : 100_000L) + origOrder);
-                }
-            }
-            int memIdx = epId < 500_000L ? 10 : 7;
-            long memId = asLong(row, memIdx, 0L);
-            if (memId > 0) {
-                Boolean prev = memoryAvailableById.get(memId);
-                if (prev == null || (allAvailable && !prev)) {
-                    memoryAvailableById.put(memId, allAvailable);
-                }
-            }
-        }
-        byte[] raw = MsgPack.encode(new Object[] { masterRows, masterVersion });
-        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream(raw.length / 4);
-        try (java.util.zip.GZIPOutputStream gos = new java.util.zip.GZIPOutputStream(bos)) {
-            gos.write(raw);
-        }
-        return bos.toByteArray();
     }
 
     private static String asStr(List<?> row, int idx, String fallback) {
