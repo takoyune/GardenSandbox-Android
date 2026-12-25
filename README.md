@@ -2,7 +2,7 @@
 
 # GardenSandbox-Android
 
-**Standalone Offline / Local Private Server APK for *Muv-Luv Girls Garden X* (`1.0.81`)**
+**Standalone Local Private Server APK for *Muv-Luv Girls Garden X* (`1.0.81`)**
 
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(arm64--v8a)-3DDC84?logo=android&logoColor=white)](#installation)
 [![Game Version](https://img.shields.io/badge/Client-1.0.81%20(v95)-blue)](#whats-inside-1081-private)
@@ -38,7 +38,7 @@ Runs the **private game server entirely on your Android phone** — no laptop, n
 | **Embedded Server** | Pure-Java HTTP/1.1 + MessagePack (`Lz4BlockArray`) on `127.0.0.1:5055` |
 | **Master Data** | `165,736` rows (`1797924766_1798081200`) |
 | **Unlocked Characters** | `99` (Lv. 100, Max Rarity, Max Affection) |
-| **Unlocked Episodes** | `1,085` unlocked, **`1,115`** `.bin` scene scripts bundled offline |
+| **Unlocked Episodes** | `1,085` unlocked, **`1,115`** `.bin` scene scripts bundled locally (`[Available]` / `[Missing]` labels) |
 | **User Data Objects** | `6,134` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
 | **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`) |
@@ -74,11 +74,11 @@ flowchart LR
 | Group / Circle | Ready | `Local Brigade`, Circle Battle DTOs |
 | Gacha & Wishlist | Ready | Real pull counts + `GachaWish` persistence |
 | Exchange & Shop | Ready | `ExchangeThing` Tag 82/81 & `ShopProduct` persistence |
-| Maze / Battle / Arena | Ready | Phase 1–4 Maze state machine, relic picks, offline battles |
-| Rankings / Event War / Grand Prix | Offline Stub | Populated local DTOs so tabs open cleanly |
+| Maze / Battle / Arena | Ready | Phase 1–4 Maze state machine, relic picks, local battles |
+| Rankings / Event War / Grand Prix | Local Stub | Populated local DTOs so tabs open cleanly |
 | Module Gears & Level Reset | Ready | Local roll/accept deltas (`Tag 226`) & reset (`Tag 40`) |
 | SignalR Realtime | Negotiate OK | Returns valid negotiate response (no live multiplayer) |
-| Game Bundles / Spine Assets | First Load | Cached automatically on first view for offline reuse |
+| Game Bundles / Spine Assets | First Load | Cached automatically on first view for local reuse |
 
 ---
 
@@ -112,9 +112,9 @@ No. It uses a separate package ID (`com.takoyune.muvluvgg.priv`), separate app s
 </details>
 
 <details>
-<summary><b>An episode is blank or shows an offline notice. Why?</b></summary>
+<summary><b>An episode shows [Missing] or a missing-scene notice. Why?</b></summary>
 
-`1,115` scenes are bundled offline. Any scene not yet preserved falls back cleanly to an offline placeholder frame. You can help fill in missing scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
+`1,115` scenes are bundled locally. Any scene not yet preserved is marked `[Missing]` and falls back cleanly to a placeholder frame pointing to `GardenSandbox-Scenes`. You can help fill in missing scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
 </details>
 
 More fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)

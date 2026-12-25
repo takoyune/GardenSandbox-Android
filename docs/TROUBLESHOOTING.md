@@ -29,9 +29,9 @@
 - This happened in older builds that depended on an external PC server via `adb reverse`.
 - Make sure you are on the **standalone** APK (`1.0.81-private` or `1.0.77-private`), and tap **Continue** on the **Notice — TakoYune** screen so the embedded server starts before Unity launches.
 
-### Blank white screen on an Episode / Story
-- `1,107` scenes are bundled offline in `1.0.81-private`.
-- If a newer or rare episode isn't bundled yet, it should show an offline placeholder frame ("Tap Skip to continue"). Please report the episode title/ID using the bug report template!
+### Blank white screen / `[Missing]` Episode / Story
+- `1,115` scenes are bundled locally.
+- If a newer or rare episode isn't bundled yet, it is labeled **`[Missing]`** and shows a placeholder frame asking to help contribute the `.bin` file at `github.com/takoyune/GardenSandbox-Scenes`.
 
 ### Slow first load or missing Spine sprite
 - Full Addressables `.bundle` assets are fetched on first view (when online) and cached locally with `UnityFS` + `Content-Length` integrity checks.

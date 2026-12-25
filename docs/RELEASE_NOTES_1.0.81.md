@@ -6,7 +6,7 @@ Standalone Android Private Server APK updated for **Muv-Luv Girls Garden X `1.0.
 
 ## Highlights
 - **Client `1.0.81` Upgrade:** Refreshed `master_data.bin` (`164,719` rows) and `1.0.81` bundle URLs.
-- **`1,107` Bundled Scenes:** Up from `1,035` (`+72` new `.bin` scene scripts bundled offline).
+- **`1,107` Bundled Scenes:** Up from `1,035` (`+72` new `.bin` scene scripts bundled locally).
 - **Major Feature Parity:** Added Battle, Maze (Phases 1–4 + relic selection), Arena (`mg-battle`), Gacha wishlist & real pull counts, Exchange (`Tag 82/81`), Shop, Missions, Login Bonuses, Volunteers, Mining, Module Gears (`Tag 226`), Character level reset (`Tag 40`), Rankings (`14`), Event War / Zartum War / Grand Prix, Friends, Announcements, Flashes, and SignalR negotiate.
 - **Expanded Hydration & Persistence:** `6,127` user data objects (all `26` party slots, all tutorial unlock flags, `99` characters, `1,076` episodes) + atomic local save for read episodes, scene branches, exchange/shop counts, viewed products, and gacha wishlists.
 - **Security & Stability Hardening:** Loopback-only (`127.0.0.1:5055`), `Host` / `Origin` validation (`403`), `UnityFS` + `Content-Length` CDN cache validation, chunked/100-continue HTTP handling, and Retry/Exit error dialog on startup failure.
