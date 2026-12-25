@@ -1,4 +1,4 @@
-# GardenSandbox-Android `1.0.81-private`
+# GardenSandbox-Android `v1.0.1` (Game `1.0.81`)
 
 > **100% FREE — If you paid for this APK, you got scammed! Made by TakoYune**
 
@@ -14,7 +14,7 @@ Standalone Android Private Server APK updated for **Muv-Luv Girls Garden X `1.0.
 ## Download Verification
 | File | Size | SHA-256 |
 |---|---|---|
-| `MuvLuvGirlsGardenX_PrivateServer.apk` | `263,039,463` bytes (`~250.9 MB`) | `8c5f63647aa43dd7cdef43963e277792a8583cc273a5e8f47e96cc30dccd4060` |
+| `MuvLuvGirlsGardenX_1.0.81_PrivateServer_v1.0.1.apk` | `263,039,463` bytes (`~250.9 MB`) | `8c5f63647aa43dd7cdef43963e277792a8583cc273a5e8f47e96cc30dccd4060` |
 
 - Package ID: `com.takoyune.muvluvgg.priv` (`MuvLuv GGX (Private)`) — installs side-by-side with the official APK.
 - Signed with APK Signature Scheme **v2 + v3**.
