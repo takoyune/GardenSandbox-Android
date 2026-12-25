@@ -7,7 +7,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(arm64--v8a)-3DDC84?logo=android&logoColor=white)](#installation)
 [![Game Version](https://img.shields.io/badge/Client-1.0.81%20(v95)-blue)](#whats-inside-1081-private)
 [![Price](https://img.shields.io/badge/Price-100%25%20FREE-success)](#notice--takoyune)
-[![No Root](https://img.shields.io/badge/PC%20%2F%20Root%20%2F%20ADB-Not%20Required-informational)](#features)
+[![Local Server](https://img.shields.io/badge/Local%20Server-127.0.0.1%3A5055-informational)](#features)
 [![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C115%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
 
 </div>
@@ -22,7 +22,10 @@
 
 ## Why GardenSandbox-Android?
 
-Runs **entirely on your Android phone** — no laptop, no Termux, no USB/ADB tunnel, and no root required. Install it **right next to** the official EROLabs APK and switch between them anytime.
+Runs the **private game server entirely on your Android phone** — no laptop, no Termux, no USB/ADB tunnel, and no root required. Install it **right next to** the official EROLabs APK and switch between them anytime.
+
+> [!NOTE]
+> **Internet is still needed at startup** (and the first time you load new characters/assets): the bundled EROLabs SDK runs a remote endpoint check on launch, and full `.bundle` / Spine assets cache on-device as you view them. Your game API, `master_data.bin`, unlocked roster, saves, and all `1,115` story `.bin` scripts run locally on `127.0.0.1:5055`.
 
 ---
 
@@ -64,7 +67,7 @@ flowchart LR
 
 | Area | Status | Notes |
 |---|---|---|
-| Standalone Boot & Login | Ready | No PC, Termux, or ADB tunnel needed |
+| Standalone Boot & Login | Needs Internet | Embedded API runs on `127.0.0.1:5055`; EROLabs SDK checks endpoint on launch |
 | Side-by-Side Install | Ready | Coexists with `com.erolabs.kms.muvluvgg` |
 | Characters & Party | Ready | `99` chars unlocked; all `26` party slots hydrated |
 | Episodes & Prologue | Ready | `1,115` bundled `.bin` scenes (raw + gzipped) |
@@ -93,9 +96,13 @@ flowchart LR
 ## FAQ & Troubleshooting
 
 <details>
-<summary><b>Why does the app need internet the first time I open a character or screen?</b></summary>
+<summary><b>Why does the app still need internet on startup?</b></summary>
 
-To keep the APK size manageable, full Spine/Addressables `.bundle` assets are downloaded on first view and automatically cached on-device with `UnityFS` integrity verification. After that, they load offline.
+Two reasons:
+1. The bundled **EROLabs SDK** runs a remote endpoint resolution check during launch (`Cannot resolve destination host` if Wi-Fi and mobile data are both off).
+2. Full Spine/Addressables `.bundle` assets are downloaded on first view and automatically cached on-device with `UnityFS` integrity verification.
+
+The game API server, `master_data.bin`, unlocked roster, saves, and all `1,115` bundled story `.bin` scripts run locally on `127.0.0.1:5055`.
 </details>
 
 <details>
