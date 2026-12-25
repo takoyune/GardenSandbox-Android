@@ -352,7 +352,7 @@ public final class MsgPack {
                 byte extType = buf.get();
                 return readExt(buf, extType, len);
             }
-            case 0xCA: return (double) buf.getFloat();
+            case 0xCA: return buf.getFloat();
             case 0xCB: return buf.getDouble();
             case 0xCC: return (long) (buf.get() & 0xFF);
             case 0xCD: return (long) (buf.getShort() & 0xFFFF);

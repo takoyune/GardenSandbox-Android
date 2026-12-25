@@ -56,7 +56,7 @@ public class NoticeActivity extends Activity {
             .setMessage(
                 "This application is 100% FREE.\n" +
                 "If you paid for this APK, you got scammed!\n\n" +
-                "Standalone Offline/Local Server (v1.0.81)\n" +
+                "Standalone Local Private Server (v1.0.81)\n" +
                 "Made by TakoYune"
             )
             .setCancelable(false)
