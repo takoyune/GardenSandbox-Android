@@ -72,6 +72,10 @@ public class TestLocalServer {
         check("GET", base + "/api/flashes", null, 200);
         check("GET", base + "/api/party/beforeBattle", null, 200);
 
+        // Regression check: skill/OS levelup must NOT be swallowed by /api/character/{id}/levelup
+        check("POST", base + "/api/character/skills/100201/10020101/levelup", new byte[0], 200);
+        check("POST", base + "/api/character/100201/operatingSystem/levelUp", new byte[0], 200);
+
         // Tier 3 realtime & removed choices check
         check("POST", base + "/realtime/negotiate", new byte[0], 200);
         check("GET", base + "/sandbox/choices", null, 404);
