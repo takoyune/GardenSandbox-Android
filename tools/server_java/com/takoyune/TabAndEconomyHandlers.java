@@ -311,7 +311,21 @@ final class TabAndEconomyHandlers {
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
         }
-        if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/levelup")) {
+        if ("POST".equals(method) && lower.startsWith("/api/character/skills/") && lower.endsWith("/levelup")) {
+            long[] ids = parseTwoLongs(lower);
+            Object[] skRow = store.levelUpCharacterSkill(ids[0], ids[1]);
+            Object[] present = skRow != null ? new Object[] { skRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/operatingsystem/levelup")) {
+            long charId = LocalServer.parseFirstLongInPath(lower);
+            Object[] chRow = store.levelUpOperatingSystem(charId);
+            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.matches("^/api/character/\\d+/levelup$")) {
             long charId = LocalServer.parseFirstLongInPath(lower);
             int target = (int) parseLong(qp.get("tolevel"),
                 (long) store.getCharacterLevel(charId) + 1L);
@@ -323,20 +337,6 @@ final class TabAndEconomyHandlers {
         if ("POST".equals(method) && lower.startsWith("/api/character/rarity/activate/")) {
             long charId = LocalServer.parseFirstLongInPath(lower);
             Object[] chRow = store.activateCharacterRarity(charId);
-            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
-            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
-            return true;
-        }
-        if ("POST".equals(method) && lower.startsWith("/api/character/skills/") && lower.endsWith("/levelup")) {
-            long[] ids = parseTwoLongs(lower);
-            Object[] skRow = store.levelUpCharacterSkill(ids[0], ids[1]);
-            Object[] present = skRow != null ? new Object[] { skRow } : new Object[0];
-            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
-            return true;
-        }
-        if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/operatingsystem/levelup")) {
-            long charId = LocalServer.parseFirstLongInPath(lower);
-            Object[] chRow = store.levelUpOperatingSystem(charId);
             Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
