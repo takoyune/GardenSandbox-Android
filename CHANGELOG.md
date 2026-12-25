@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.2 — Game `1.0.81` (2026-12-25)
+
+### Changed
+- Synced latest `master_data.bin` (`3,189,518` B, `1797924766_1798081200`, `165,736` rows; `1,085` unlocked episodes, `6,134` user data objects).
+- Updated bundled offline scenes from `1,107` to **`1,115` `.bin` files**:
+  - **+8 new scenes:** `40009601`, `40009602`, `40012001`, `40012002`, `61083001`, `61083002`, `61083003`, `61083004`.
+  - **`58` replaced scenes**, upgrading Main Story (`1028*`–`1032*`) and Event (`2022*`, `202305*`–`202308*`, `61077001`/`61077004`) scripts from tiny stubs to full scripts plus `15` refreshed `1025*`–`1027*` chapters.
+- Published `MuvLuvGirlsGardenX_1.0.81_PrivateServer_v1.0.2.apk` (`263,638,183` B, `zipalign -c 4`, `apksigner v2+v3`).
+
+---
+
 ## 1.0.81-private (2026-12-22)
 
 ### Added
