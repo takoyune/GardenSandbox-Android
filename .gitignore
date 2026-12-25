@@ -17,8 +17,8 @@
 *.tmp
 *.log
 
-# Private source & local state
-tools/
+# Private artifacts, APK builder, binaries, & local state
+tools/build_private_apk.py
 04-artifacts/
 cdn_cache/
 private_save.json

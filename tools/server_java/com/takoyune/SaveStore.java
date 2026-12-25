@@ -1,0 +1,970 @@
+package com.takoyune;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+
+/**
+ * Thread-safe in-memory + disk-persisted profile & UnlockAll master-data hydration
+ * ported from Project 6 SaveStore.cs & UnlockAllBuilder.cs.
+ */
+public final class SaveStore {
+
+    public static final long USER_ID = 999999L;
+    public static final String USER_CODE = "LOCALPRIV01";
+    public static final String USER_NAME = "Commander";
+    public static final String USER_COMMENT = "Local Private Server";
+    public static final int DEFAULT_PLAYER_RANK = 50;
+    public static final int VIP_RANK = 10;
+    public static final long WORLD_MASTER_ID = 2L;
+    public static final long MONEY = 99_999_999L;
+    public static final long FREE_GEM = 999_999L;
+
+    public int playerRank = DEFAULT_PLAYER_RANK;
+
+    public static final class CharEntry {
+        public final long id;
+        public final long masterId;
+        public final long baseId;
+        public final int rarity;
+
+        public CharEntry(long id, long masterId, long baseId, int rarity) {
+            this.id = id;
+            this.masterId = masterId;
+            this.baseId = baseId;
+            this.rarity = rarity;
+        }
+    }
+
+    public static final class SkillEntry {
+        public final long id;
+        public final long charMasterId;
+
+        public SkillEntry(long id, long charMasterId) {
+            this.id = id;
+            this.charMasterId = charMasterId;
+        }
+    }
+
+    public static final class RelicEntry {
+        public final long id;
+        public final String name;
+        public final String description;
+        public final String assetId;
+        public final int rarity;
+
+        public RelicEntry(long id, String name, String description, String assetId, int rarity) {
+            this.id = id;
+            this.name = name;
+            this.description = description;
+            this.assetId = assetId;
+            this.rarity = rarity;
+        }
+    }
+
+    public static final class ExchangeMaster {
+        public final long id;
+        public final long exchangeMasterId;
+        public final int rewardType;
+        public final long rewardId;
+        public final int rewardQty;
+
+        public ExchangeMaster(long id, long exchangeMasterId, int rewardType, long rewardId, int rewardQty) {
+            this.id = id;
+            this.exchangeMasterId = exchangeMasterId;
+            this.rewardType = rewardType;
+            this.rewardId = rewardId;
+            this.rewardQty = rewardQty;
+        }
+    }
+
+    public static final class ExchangeResult {
+        public final int rewardType;
+        public final long rewardId;
+        public final int rewardQty;
+        public final Object[] presentTag81;
+
+        public ExchangeResult(int rewardType, long rewardId, int rewardQty, Object[] presentTag81) {
+            this.rewardType = rewardType;
+            this.rewardId = rewardId;
+            this.rewardQty = rewardQty;
+            this.presentTag81 = presentTag81;
+        }
+    }
+
+    private final File saveFile;
+    public final String masterVersion;
+    public final List<CharEntry> characters = new ArrayList<>();
+    public final List<Long> characterBaseIds = new ArrayList<>();
+    public final Set<Long> episodeIds = new LinkedHashSet<>();
+    public final Set<Long> readEpisodeIds = new HashSet<>();
+    public final Map<Long, Integer> locationMaxSeq = new TreeMap<>();
+    public final List<Long> unlockFunctionIds = new ArrayList<>();
+    public final List<Long> memoryIds = new ArrayList<>();
+    public final List<Long> homeBackgroundIds = new ArrayList<>();
+    public final List<Long> homeSoundtrackIds = new ArrayList<>();
+    public final List<Long> eventGroupIds = new ArrayList<>();
+    public final List<Long> chapterActivateIds = new ArrayList<>();
+    public final List<Long> mazeIds = new ArrayList<>();
+    public final List<SkillEntry> skills = new ArrayList<>();
+    public final List<long[]> items = new ArrayList<>(); // [itemId, maxStock]
+    public final List<Long> spotAreaIds = new ArrayList<>();
+    public final List<Long> spotCharIds = new ArrayList<>();
+    public final List<Long> tacticIds = new ArrayList<>();
+    public final List<Integer> tacticCycleGroups = new ArrayList<>();
+    public final List<Long> trophyIds = new ArrayList<>();
+    public final List<Long> actuatorIds = new ArrayList<>();
+    public final List<Long> volunteerIds = new ArrayList<>();
+    public final List<long[]> miningBonusIds = new ArrayList<>(); // [id, floatBits]
+    public final List<long[]> exchangeThings = new ArrayList<>(); // [etId, exId]
+    public final Map<Long, ExchangeMaster> exchangeMasterById = new HashMap<>();
+    public final List<long[]> missions = new ArrayList<>(); // [id, cat, stageId]
+    public final List<Long> missionPointIds = new ArrayList<>();
+    public final List<Long> loginBonusIds = new ArrayList<>();
+    public final List<Long> gachaIds = new ArrayList<>();
+    public final List<Long> gachaDetailIds = new ArrayList<>();
+    public final Map<Long, Integer> gachaRollCounts = new HashMap<>();
+    public final List<long[]> mazeBonusIds = new ArrayList<>(); // [id, hasBp, bpBits]
+    public final List<Long> mazeMissionIds = new ArrayList<>();
+    public final List<long[]> shopProducts = new ArrayList<>(); // [id, cat]
+    public final List<Long> flashIds = new ArrayList<>();
+    public final List<Long> typeEquipIds = new ArrayList<>();
+    public final List<Long> gradualMissionGroupIds = new ArrayList<>();
+    public final List<Long> sdCharIds = new ArrayList<>();
+    public final List<RelicEntry> mazeRelics = new ArrayList<>();
+    public final Map<Long, String> mazeBgAssets = new HashMap<>();
+    public final List<Long> moduleMasterIds = new ArrayList<>();
+    public final Map<Long, Long> sceneBranchSelections = new TreeMap<>(); // branchMasterId -> selectionId
+    public final Map<Long, long[]> gachaWishes = new HashMap<>();
+    public final Map<Long, Integer> exchangeCounts = new HashMap<>();
+    public final Map<Long, Integer> shopBoughtCounts = new HashMap<>();
+    public final Set<Long> viewedShopProducts = new HashSet<>();
+    public final Map<Long, List<Object[]>> pendingModuleGears = new HashMap<>();
+    public long money = MONEY;
+    public int gachaRollCount = 0;
+
+    @SuppressWarnings("unchecked")
+    public SaveStore(InputStream masterDataStream, File saveFile) throws IOException {
+        this.saveFile = saveFile;
+        byte[] raw = MsgPack.readAllBytes(masterDataStream);
+        byte[] ungz = MsgPack.gunzipIfNeeded(raw);
+        List<Object> pkg = (List<Object>) MsgPack.decode(ungz);
+        List<Object> rows = (List<Object>) pkg.get(0);
+        this.masterVersion = String.valueOf(pkg.get(1));
+
+        parseMasterRows(rows);
+        loadPersistedState();
+    }
+
+    @SuppressWarnings("unchecked")
+    private void parseMasterRows(List<Object> rows) {
+        Set<Long> seenChars = new HashSet<>();
+        Set<Long> seenBases = new HashSet<>();
+        Set<Long> seenUnlockFn = new HashSet<>();
+        Set<Long> seenMem = new HashSet<>();
+        Set<Long> seenBg = new HashSet<>();
+        Set<Long> seenBgm = new HashSet<>();
+        Set<Long> seenEv = new HashSet<>();
+        Set<Long> seenChap = new HashSet<>();
+        Set<Long> seenMaze = new HashSet<>();
+
+        for (Object entry : rows) {
+            if (!(entry instanceof List<?>)) continue;
+            List<?> pair = (List<?>) entry;
+            if (pair.size() < 2 || !(pair.get(0) instanceof Number) || !(pair.get(1) instanceof List<?>)) continue;
+            int tag = ((Number) pair.get(0)).intValue();
+            List<?> row = (List<?>) pair.get(1);
+            if (row.isEmpty()) continue;
+
+            switch (tag) {
+                case 2: { // PlayerRankMaster
+                    int r = (int) asLong(row, 1, 0L);
+                    if (r > playerRank) playerRank = r;
+                    break;
+                }
+                case 41: // CharacterBaseMaster
+                    long cbId = asLong(row, 0, 0L);
+                    if (cbId > 0 && seenBases.add(cbId)) characterBaseIds.add(cbId);
+                    break;
+                case 53: { // CharacterMaster
+                    long cId = asLong(row, 0, 0L);
+                    if (cId > 0 && seenChars.add(cId)) {
+                        long baseId = asLong(row, 1, 0L);
+                        int rarity = (int) asLong(row, 5, 5L);
+                        if (rarity <= 0) rarity = 5;
+                        characters.add(new CharEntry(cId, cId, baseId, rarity));
+                    }
+                    break;
+                }
+                case 8: { // EpisodeMaster
+                    long epId = asLong(row, 0, 0L);
+                    if (epId > 0) {
+                        episodeIds.add(epId);
+                        readEpisodeIds.add(epId);
+                    }
+                    break;
+                }
+                case 104: { // CharacterEpisodeUnlockConditionMaster
+                    long epId = asLong(row, 2, 0L);
+                    if (epId > 0) {
+                        episodeIds.add(epId);
+                        readEpisodeIds.add(epId);
+                    }
+                    break;
+                }
+                case 72: { // LocationMaster
+                    long locId = asLong(row, 0, 0L);
+                    if (locId > 0 && !locationMaxSeq.containsKey(locId)) {
+                        locationMaxSeq.put(locId, 1);
+                    }
+                    break;
+                }
+                case 73: { // LocationNodeMaster
+                    long locId = asLong(row, 1, 0L);
+                    int seq = (int) asLong(row, 3, 1L);
+                    if (locId > 0) {
+                        Integer prev = locationMaxSeq.get(locId);
+                        if (prev == null || seq > prev) locationMaxSeq.put(locId, Math.max(1, seq));
+                    }
+                    break;
+                }
+                case 197: // UnlockFunctionMaster
+                    long ufId = asLong(row, 0, 0L);
+                    if (ufId > 0 && seenUnlockFn.add(ufId)) unlockFunctionIds.add(ufId);
+                    break;
+                case 37: // MemoryMaster
+                    long mId = asLong(row, 0, 0L);
+                    if (mId > 0 && seenMem.add(mId)) memoryIds.add(mId);
+                    break;
+                case 19: // HomeBackgroundMaster
+                    long bgId = asLong(row, 0, 0L);
+                    if (bgId > 0 && seenBg.add(bgId)) homeBackgroundIds.add(bgId);
+                    break;
+                case 21: // HomeSoundtrackMaster
+                    long bgmId = asLong(row, 0, 0L);
+                    if (bgmId > 0 && seenBgm.add(bgmId)) homeSoundtrackIds.add(bgmId);
+                    break;
+                case 210: // EventGroupMaster
+                    long egId = asLong(row, 0, 0L);
+                    if (egId > 0 && seenEv.add(egId)) eventGroupIds.add(egId);
+                    break;
+                case 296: // ChapterActivateMaster
+                    long caId = asLong(row, 0, 0L);
+                    if (caId > 0 && seenChap.add(caId)) chapterActivateIds.add(caId);
+                    break;
+                case 193: // MazeMaster
+                    long mzId = asLong(row, 0, 0L);
+                    if (mzId > 0 && seenMaze.add(mzId)) mazeIds.add(mzId);
+                    break;
+                case 56: { // CharacterSkillMaster
+                    long skId = asLong(row, 0, 0L);
+                    long chId = asLong(row, 1, 0L);
+                    if (skId > 0 && chId > 0) skills.add(new SkillEntry(skId, chId));
+                    break;
+                }
+                case 17: { // ItemMaster
+                    long itemId = asLong(row, 0, 0L);
+                    long maxStock = Math.max(999_999_999_999L, asLong(row, 5, 999_999_999_999L));
+                    if (itemId > 0) items.add(new long[] { itemId, maxStock });
+                    break;
+                }
+                case 199: { // SpotAreaMaster
+                    long saId = asLong(row, 0, 0L);
+                    if (saId > 0) spotAreaIds.add(saId);
+                    break;
+                }
+                case 201: { // SpotCharacterMaster
+                    long scId = asLong(row, 0, 0L);
+                    if (scId > 0) spotCharIds.add(scId);
+                    break;
+                }
+                case 164: { // TacticMaster
+                    long tId = asLong(row, 0, 0L);
+                    if (tId > 0) tacticIds.add(tId);
+                    break;
+                }
+                case 170: { // TacticCycleQuestGroupMaster
+                    int grp = (int) asLong(row, 3, 0L);
+                    if (grp > 0 && !tacticCycleGroups.contains(grp)) tacticCycleGroups.add(grp);
+                    break;
+                }
+                case 27: { long v = asLong(row, 0, 0L); if (v > 0) trophyIds.add(v); break; }
+                case 28: { long v = asLong(row, 0, 0L); if (v > 0) actuatorIds.add(v); break; }
+                case 34: { long v = asLong(row, 0, 0L); if (v > 0 && volunteerIds.size() < 5) volunteerIds.add(v); break; }
+                case 46: {
+                    long v = asLong(row, 0, 0L);
+                    float bv = row.size() > 3 && row.get(3) instanceof Number ? ((Number) row.get(3)).floatValue() : 0.1f;
+                    if (v > 0) miningBonusIds.add(new long[] { v, Float.floatToRawIntBits(bv) });
+                    break;
+                }
+                case 82: { // ExchangeThingMaster
+                    long etId = asLong(row, 0, 0L);
+                    long exId = asLong(row, 1, 1000L);
+                    int rType = (int) asLong(row, 13, 1L);
+                    long rId = asLong(row, 14, 10001L);
+                    int rQty = (int) asLong(row, 15, 1L);
+                    if (etId > 0) {
+                        exchangeThings.add(new long[] { etId, exId });
+                        exchangeMasterById.put(etId, new ExchangeMaster(etId, exId, rType, rId, rQty));
+                    }
+                    break;
+                }
+                case 98: {
+                    long msId = asLong(row, 0, 0L);
+                    int cat = (int) asLong(row, 7, 1L);
+                    if (msId > 0) missions.add(new long[] { msId, cat, msId * 10L + 1L });
+                    break;
+                }
+                case 100: { long v = asLong(row, 0, 0L); if (v > 0) missionPointIds.add(v); break; }
+                case 110: { long v = asLong(row, 0, 0L); if (v > 0) loginBonusIds.add(v); break; }
+                case 121: { long v = asLong(row, 0, 0L); if (v > 0) gachaIds.add(v); break; }
+                case 122: {
+                    long dId = asLong(row, 0, 0L);
+                    int rc = Math.max(1, Math.min(10, (int) asLong(row, 4, 10L)));
+                    if (dId > 0) {
+                        gachaDetailIds.add(dId);
+                        gachaRollCounts.put(dId, rc);
+                    }
+                    break;
+                }
+                case 138: {
+                    long v = asLong(row, 0, 0L);
+                    float bp = row.size() > 8 && row.get(8) instanceof Number ? ((Number) row.get(8)).floatValue() : 1.0f;
+                    if (v > 0) mazeBonusIds.add(new long[] { v, Float.floatToRawIntBits(bp) });
+                    break;
+                }
+                case 139: { long v = asLong(row, 0, 0L); if (v > 0) typeEquipIds.add(v); break; }
+                case 156: {
+                    long pId = asLong(row, 0, 0L);
+                    int cat = (int) asLong(row, 1, 0L);
+                    if (pId > 0) shopProducts.add(new long[] { pId, cat });
+                    break;
+                }
+                case 173: { // MazeRelicMaster
+                    long rId = asLong(row, 0, 0L);
+                    if (rId > 0) {
+                        String nm = asStr(row, 1, "Relic " + rId);
+                        String ds = asStr(row, 2, "Boosts party stats.");
+                        String as = asStr(row, 3, "10001");
+                        int rar = (int) asLong(row, 4, 3L);
+                        mazeRelics.add(new RelicEntry(rId, nm, ds, as, rar));
+                    }
+                    break;
+                }
+                case 179: { long v = asLong(row, 0, 0L); if (v > 0 && flashIds.isEmpty()) flashIds.add(v); break; }
+                case 186: { long v = asLong(row, 0, 0L); if (v > 0) mazeMissionIds.add(v); break; }
+                case 218: { long v = asLong(row, 0, 0L); if (v > 0 && moduleMasterIds.size() < 9) moduleMasterIds.add(v); break; }
+                case 237: { long v = asLong(row, 0, 0L); if (v > 0) gradualMissionGroupIds.add(v); break; }
+                case 294: { long v = asLong(row, 0, 0L); if (v > 0) sdCharIds.add(v); break; }
+                default:
+                    break;
+            }
+        }
+    }
+
+    private synchronized void loadPersistedState() {
+        if (saveFile == null || !saveFile.exists()) return;
+        try (FileInputStream fis = new FileInputStream(saveFile)) {
+            byte[] data = MsgPack.readAllBytes(fis);
+            String text = new String(data, StandardCharsets.UTF_8).trim();
+            if (!text.contains("\"sceneBranches\"")) {
+                // Legacy format: array of episode IDs
+                for (String token : text.replaceAll("[^0-9,]", "").split(",")) {
+                    if (!token.isEmpty()) readEpisodeIds.add(Long.parseLong(token));
+                }
+                return;
+            }
+            parseLongListSection(text, "readEpisodes", readEpisodeIds);
+            parseLongMapSection(text, "sceneBranches", sceneBranchSelections);
+            parseIntMapSection(text, "exchangeCounts", exchangeCounts);
+            parseIntMapSection(text, "shopBoughtCounts", shopBoughtCounts);
+            parseLongListSection(text, "viewedShopProducts", viewedShopProducts);
+            parseWishMapSection(text, "gachaWishes", gachaWishes);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String extractBracketContent(String json, String key, char open, char close) {
+        String marker = "\"" + key + "\":" + open;
+        int start = json.indexOf(marker);
+        if (start < 0) return null;
+        int pos = start + marker.length();
+        int depth = 1;
+        for (int i = pos; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == open) depth++;
+            else if (c == close) {
+                depth--;
+                if (depth == 0) return json.substring(pos, i);
+            }
+        }
+        return null;
+    }
+
+    private static void parseLongListSection(String json, String key, Set<Long> target) {
+        String body = extractBracketContent(json, key, '[', ']');
+        if (body == null || body.isEmpty()) return;
+        for (String tok : body.split(",")) {
+            tok = tok.trim();
+            if (!tok.isEmpty()) target.add(Long.parseLong(tok));
+        }
+    }
+
+    private static void parseLongMapSection(String json, String key, Map<Long, Long> target) {
+        String body = extractBracketContent(json, key, '{', '}');
+        if (body == null || body.isEmpty()) return;
+        for (String pair : body.split(",")) {
+            String[] kv = pair.replace("\"", "").split(":");
+            if (kv.length == 2) target.put(Long.parseLong(kv[0].trim()), Long.parseLong(kv[1].trim()));
+        }
+    }
+
+    private static void parseIntMapSection(String json, String key, Map<Long, Integer> target) {
+        String body = extractBracketContent(json, key, '{', '}');
+        if (body == null || body.isEmpty()) return;
+        for (String pair : body.split(",")) {
+            String[] kv = pair.replace("\"", "").split(":");
+            if (kv.length == 2) target.put(Long.parseLong(kv[0].trim()), Integer.parseInt(kv[1].trim()));
+        }
+    }
+
+    private static void parseWishMapSection(String json, String key, Map<Long, long[]> target) {
+        String body = extractBracketContent(json, key, '{', '}');
+        if (body == null || body.isEmpty()) return;
+        int pos = 0;
+        while (pos < body.length()) {
+            int q1 = body.indexOf('"', pos);
+            if (q1 < 0) break;
+            int q2 = body.indexOf('"', q1 + 1);
+            int lb = body.indexOf('[', q2);
+            int rb = body.indexOf(']', lb);
+            if (q2 < 0 || lb < 0 || rb < 0) break;
+            long gid = Long.parseLong(body.substring(q1 + 1, q2));
+            String[] parts = body.substring(lb + 1, rb).split(",");
+            long[] arr = new long[18];
+            for (int i = 0; i < Math.min(18, parts.length); i++) {
+                String t = parts[i].trim();
+                if (!t.isEmpty()) arr[i] = Long.parseLong(t);
+            }
+            target.put(gid, arr);
+            pos = rb + 1;
+        }
+    }
+
+    public synchronized void markEpisodeRead(long episodeId) {
+        markEpisodeRead(episodeId, 0L);
+    }
+
+    public synchronized void markEpisodeRead(long episodeId, long locationId) {
+        if (episodeId > 0) {
+            episodeIds.add(episodeId);
+            readEpisodeIds.add(episodeId);
+        }
+        if (locationId > 0) {
+            locationMaxSeq.putIfAbsent(locationId, 1);
+        }
+        persistState();
+    }
+
+    private synchronized void persistState() {
+        if (saveFile == null) return;
+        File parent = saveFile.getParentFile();
+        if (parent != null) parent.mkdirs();
+        File tmp = new File(parent, saveFile.getName() + "." + UUID.randomUUID() + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            StringBuilder sb = new StringBuilder(1024);
+            sb.append("{\"readEpisodes\":[");
+            appendLongs(sb, readEpisodeIds);
+            sb.append("],\"sceneBranches\":{");
+            appendLongMap(sb, sceneBranchSelections);
+            sb.append("},\"exchangeCounts\":{");
+            appendIntMap(sb, exchangeCounts);
+            sb.append("},\"shopBoughtCounts\":{");
+            appendIntMap(sb, shopBoughtCounts);
+            sb.append("},\"viewedShopProducts\":[");
+            appendLongs(sb, viewedShopProducts);
+            sb.append("],\"gachaWishes\":{");
+            boolean firstW = true;
+            for (Map.Entry<Long, long[]> e : gachaWishes.entrySet()) {
+                if (!firstW) sb.append(',');
+                sb.append('"').append(e.getKey()).append("\":[");
+                long[] w = e.getValue();
+                for (int i = 0; i < w.length; i++) {
+                    if (i > 0) sb.append(',');
+                    sb.append(w[i]);
+                }
+                sb.append(']');
+                firstW = false;
+            }
+            sb.append("}}");
+            fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+        } catch (IOException ignored) {
+            tmp.delete();
+            return;
+        }
+        try {
+            java.nio.file.Files.move(
+                tmp.toPath(),
+                saveFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE
+            );
+        } catch (IOException e) {
+            try {
+                java.nio.file.Files.move(
+                    tmp.toPath(),
+                    saveFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                );
+            } catch (IOException ignored) {
+                tmp.delete();
+            }
+        }
+    }
+
+    private static void appendLongs(StringBuilder sb, Set<Long> set) {
+        boolean first = true;
+        for (Long id : set) {
+            if (!first) sb.append(',');
+            sb.append(id);
+            first = false;
+        }
+    }
+
+    private static void appendLongMap(StringBuilder sb, Map<Long, Long> map) {
+        boolean first = true;
+        for (Map.Entry<Long, Long> e : map.entrySet()) {
+            if (!first) sb.append(',');
+            sb.append('"').append(e.getKey()).append("\":").append(e.getValue());
+            first = false;
+        }
+    }
+
+    private static void appendIntMap(StringBuilder sb, Map<Long, Integer> map) {
+        boolean first = true;
+        for (Map.Entry<Long, Integer> e : map.entrySet()) {
+            if (!first) sb.append(',');
+            sb.append('"').append(e.getKey()).append("\":").append(e.getValue());
+            first = false;
+        }
+    }
+
+    public synchronized long getFirstCharMasterIdOrDefault() {
+        return characters.isEmpty() ? 100201L : characters.get(0).masterId;
+    }
+
+    public synchronized List<Object[]> getUserDataObjects() {
+        List<Object[]> objects = new ArrayList<>(characters.size() + episodeIds.size() + 256);
+        MsgPack.DateTimeOffsetUtc now = MsgPack.DateTimeOffsetUtc.now();
+        long firstCharId = getFirstCharMasterIdOrDefault();
+
+        // User (tag 0): 13 fields
+        addTagged(objects, 0,
+            USER_ID, USER_NAME, USER_COMMENT, playerRank, 0, VIP_RANK,
+            null, null, USER_CODE, true, 0L, false, WORLD_MASTER_ID);
+
+        // Currency (tag 26)
+        addTagged(objects, 26, USER_ID, money, FREE_GEM);
+
+        // Characters (tag 40) & default costume map
+        Map<Long, Long> defaultCostumeByBase = new HashMap<>();
+        for (CharEntry ch : characters) {
+            addTagged(objects, 40,
+                ch.id, ch.masterId, ch.rarity, 100, 20, 999999L, 10, 50000L,
+                null, null);
+            if (ch.baseId > 0 && !defaultCostumeByBase.containsKey(ch.baseId)) {
+                defaultCostumeByBase.put(ch.baseId, ch.masterId);
+            }
+        }
+
+        // CharacterBase (tag 119)
+        for (Long baseId : characterBaseIds) {
+            Long costume = defaultCostumeByBase.get(baseId);
+            addTagged(objects, 119, baseId, baseId, costume, null);
+        }
+
+        // Episodes (tag 7)
+        for (Long epId : episodeIds) {
+            addTagged(objects, 7, epId, epId, readEpisodeIds.contains(epId));
+        }
+
+        // CharacterSkill (tag 55)
+        long skIdx = 100001L;
+        for (SkillEntry sk : skills) {
+            addTagged(objects, 55, skIdx++, sk.charMasterId, sk.id, 5);
+        }
+
+        // Location (tag 75)
+        for (Map.Entry<Long, Integer> loc : locationMaxSeq.entrySet()) {
+            addTagged(objects, 75, loc.getKey(), loc.getKey(), loc.getValue(), loc.getValue(), now, 0);
+        }
+
+        // Memory (tag 38)
+        for (Long memId : memoryIds) {
+            addTagged(objects, 38, memId, memId, now);
+        }
+
+        // Parties (tag 68), PartyCharacters (tag 69), PartyMemories (tag 70) — all 26 slots
+        List<int[]> partySlots = new ArrayList<>();
+        partySlots.add(new int[] { 1, 1 });
+        for (int o = 2; o <= 11; o++) partySlots.add(new int[] { 2, o });
+        for (int pt : new int[] { 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18 }) {
+            partySlots.add(new int[] { pt, 1 });
+        }
+        long partyIdBase = 100001L;
+        long partyCharSeq = 200001L;
+        long partyMemSeq = 300001L;
+        int defaultCharCount = Math.min(5, characters.size());
+        int defaultMemCount = Math.min(2, memoryIds.size());
+        for (int i = 0; i < partySlots.size(); i++) {
+            long pid = partyIdBase + i;
+            int[] slot = partySlots.get(i);
+            addTagged(objects, 68, pid, slot[0], slot[1], "");
+            for (int pos = 1; pos <= 6; pos++) {
+                Long cid = pos <= defaultCharCount ? characters.get(pos - 1).id : null;
+                addTagged(objects, 69, partyCharSeq++, pid, pos, null, cid, null);
+                Long mid = pos <= defaultMemCount ? memoryIds.get(pos - 1) : null;
+                addTagged(objects, 70, partyMemSeq++, pid, pos, mid);
+            }
+        }
+
+        // UserThumbnail (tag 1)
+        addTagged(objects, 1, USER_ID, 8L, null, 10001L, null);
+
+        // HomeBackground (tag 20)
+        List<Long> bgList = homeBackgroundIds.isEmpty() ? Collections.singletonList(1L) : homeBackgroundIds;
+        for (Long bgId : bgList) addTagged(objects, 20, 10000L + bgId, bgId);
+
+        // HomeSoundtrack (tag 22)
+        List<Long> bgmList = homeSoundtrackIds.isEmpty() ? Collections.singletonList(2L) : homeSoundtrackIds;
+        for (Long bgmId : bgmList) addTagged(objects, 22, 10000L + bgmId, bgmId);
+
+        // UnlockFunction (tag 232) & UnlockFunctionTutorial (tag 269)
+        for (Long ufId : unlockFunctionIds) {
+            addTagged(objects, 232, ufId, ufId, 2);
+            addTagged(objects, 269, 10000L + ufId, ufId);
+        }
+        if (unlockFunctionIds.isEmpty()) {
+            addTagged(objects, 269, 10001L, 1L);
+            addTagged(objects, 269, 10003L, 3L);
+        }
+
+        // EventGroup (tag 280) & ChapterActivate (tag 297)
+        for (Long egId : eventGroupIds) addTagged(objects, 280, egId, egId, true);
+        for (Long caId : chapterActivateIds) addTagged(objects, 297, caId, caId);
+
+        // HomeBackgroundConfigurationSlot (tag 3, 10 slots)
+        for (int s = 1; s <= 10; s++) {
+            addTagged(objects, 3, 10010L + s, s, 1, 1L, firstCharId, null, null, null, null, null, s <= 5, null);
+        }
+
+        // HomeSoundtrackConfiguration (tag 4), ThumbnailFrame (tag 24), HomeBackgroundConfiguration (tag 190), Simulation (tag 85)
+        addTagged(objects, 4, USER_ID, 2L, false);
+        addTagged(objects, 24, 13505L, 8);
+        addTagged(objects, 190, USER_ID, false, 1);
+        addTagged(objects, 85, USER_ID, 1);
+
+        // LevelLink (tag 60), LevelLinkSlot (tag 62), LevelLinkSyncLevel (tag 140)
+        addTagged(objects, 60, USER_ID, 10, 200, 206, false);
+        int llCount = Math.min(5, characters.size());
+        for (int i = 0; i < llCount; i++) {
+            CharEntry ch = characters.get(i);
+            addTagged(objects, 62, 200001L + i, USER_ID, ch.masterId, null, i + 1);
+            addTagged(objects, 140, 210001L + i, ch.masterId, 100);
+        }
+
+        // SerialCodeStatus (tag 267), Account (tag 272), Tutorial (tag 146), VipRank (tag 181)
+        addTagged(objects, 267, USER_ID, null);
+        addTagged(objects, 272, USER_ID, 5, 1, true, null, false);
+        addTagged(objects, 146, USER_ID, new int[] { -1, -1, -1, -1, -1, -1, -1, -1 });
+        addTagged(objects, 181, USER_ID, VIP_RANK, 0, now, null);
+
+        // MiningMinute (tag 45), Mining (tag 230)
+        addTagged(objects, 45, USER_ID, 29, now);
+        addTagged(objects, 230, USER_ID, 1L, 29, 2, 1, 8L);
+
+        // Items (tag 18)
+        if (items.isEmpty()) {
+            for (long defId : new long[] { 10001L, 10002L, 10003L }) {
+                addTagged(objects, 18, defId, defId, 999_999_999_999L, 999_999_999_999L);
+            }
+        } else {
+            for (long[] it : items) {
+                addTagged(objects, 18, it[0], it[0], it[1], it[1]);
+            }
+        }
+
+        // Mazes (tag 192)
+        for (Long mzId : mazeIds) {
+            addTagged(objects, 192, mzId, mzId, null, true, 0);
+        }
+
+        // Tactic (tag 167), TacticCycleQuest (tag 176), TacticDayResult (tag 168)
+        long tId = tacticIds.isEmpty() ? 15L : tacticIds.get(tacticIds.size() - 1);
+        addTagged(objects, 167, USER_ID, tId, 1, 1);
+        List<Integer> tcGroups = tacticCycleGroups.isEmpty()
+            ? java.util.Arrays.asList(1, 2, 4)
+            : tacticCycleGroups;
+        long tcSeq = 900001L;
+        for (int grp : tcGroups) {
+            addTagged(objects, 176, tcSeq++, tId, grp, grp == 1 ? 1 : 0);
+        }
+        addTagged(objects, 168, USER_ID, now, 1);
+
+        // SpotAreaOpen (tag 202), SpotMeeting (tag 203), SpotDaily (tag 204), SpotCharacter (tag 206)
+        for (Long saId : spotAreaIds) addTagged(objects, 202, saId, saId, true);
+        int smCount = Math.min(3, characters.size());
+        long[] smIds = new long[smCount];
+        for (int i = 0; i < smCount; i++) smIds[i] = characters.get(i).masterId;
+        addTagged(objects, 203, USER_ID, smIds);
+        int sdCount = Math.min(5, spotCharIds.size());
+        long[] sdIds = new long[sdCount];
+        for (int i = 0; i < sdCount; i++) sdIds[i] = spotCharIds.get(i);
+        addTagged(objects, 204, USER_ID, 0, sdIds);
+        for (Long scId : spotCharIds) addTagged(objects, 206, scId, scId, now);
+
+        // ---- Tier 2 Additional Unlocked Tags ----
+        // SceneBranch (tag 11)
+        long sbSeq = 17_000_000L;
+        for (Map.Entry<Long, Long> e : sceneBranchSelections.entrySet()) {
+            addTagged(objects, 11, sbSeq++, e.getKey(), e.getValue());
+        }
+        // Trophy (tag 23)
+        List<Long> trList = trophyIds.isEmpty() ? Collections.singletonList(10011L) : trophyIds;
+        for (Long id : trList) addTagged(objects, 23, 1900000L + id, id, false);
+        // Actuator (tag 33)
+        if (actuatorIds.isEmpty()) {
+            for (long id = 1; id <= 9; id++) addTagged(objects, 33, 40000L + id, id, 1);
+        } else {
+            for (Long id : actuatorIds) addTagged(objects, 33, 40000L + id, id, 1);
+        }
+        // Volunteer (tag 36)
+        long vSeq = 2700001L;
+        if (volunteerIds.isEmpty()) {
+            for (long id = 1001; id <= 1005; id++) addTagged(objects, 36, vSeq++, id, 0, null, null, null, null);
+        } else {
+            for (Long id : volunteerIds) addTagged(objects, 36, vSeq++, id, 0, null, null, null, null);
+        }
+        // MiningBonus (tag 47)
+        if (miningBonusIds.isEmpty()) {
+            addTagged(objects, 47, 50001L, 1L, 1, 0.0f, 0.1f);
+        } else {
+            for (long[] mb : miningBonusIds) addTagged(objects, 47, 50000L + mb[0], mb[0], 1, 0.0f, Float.intBitsToFloat((int) mb[1]));
+        }
+        // ExchangeThing (tag 81)
+        if (exchangeThings.isEmpty()) {
+            addTagged(objects, 81, 310001L, 1000L, 10001L, exchangeCounts.getOrDefault(10001L, 0));
+        } else {
+            for (long[] et : exchangeThings) addTagged(objects, 81, 300000L + et[0], et[1], et[0], exchangeCounts.getOrDefault(et[0], 0));
+        }
+        // Mission (tag 101) & MissionPoint (tag 102)
+        if (missions.isEmpty()) {
+            addTagged(objects, 101, 600001L, 100001L, 1000011L, 0, 0, 0, false, false, 1);
+        } else {
+            for (long[] m : missions) addTagged(objects, 101, 500000L + m[0], m[0], m[2], 0, 0, 0, false, false, (int) m[1]);
+        }
+        if (missionPointIds.isEmpty()) {
+            addTagged(objects, 102, 600001L, 1L, 0);
+            addTagged(objects, 102, 600002L, 2L, 0);
+        } else {
+            for (Long id : missionPointIds) addTagged(objects, 102, 600000L + id, id, 0);
+        }
+        // LoginBonus (tag 117) & LoginBonusCollection (tag 118)
+        List<Long> lbList = loginBonusIds.isEmpty() ? java.util.Arrays.asList(1015L, 3002L) : loginBonusIds;
+        for (Long id : lbList) {
+            addTagged(objects, 117, 800000L + id, id, 1, 1, new int[0], false, null);
+            addTagged(objects, 118, 810000L + id, id, 0, 0);
+        }
+        // GachaStep (tag 124), GachaWish (tag 125), Gacha (tag 207)
+        List<Long> gList = gachaIds.isEmpty() ? java.util.Arrays.asList(1L, 2L, 5L, 60001L) : gachaIds;
+        for (Long id : gList) {
+            addTagged(objects, 124, id, id, 0);
+            long[] w = gachaWishes.get(id);
+            if (w == null) {
+                w = new long[18];
+                for (int i = 0; i < 18 && i < characters.size(); i++) w[i] = characters.get(i).masterId;
+            }
+            Object[] wishRow = new Object[21];
+            wishRow[0] = 400000L + id;
+            wishRow[1] = id;
+            wishRow[2] = true;
+            for (int i = 0; i < 18; i++) wishRow[3 + i] = w[i] > 0 ? w[i] : null;
+            objects.add(new Object[] { 125, wishRow });
+        }
+        long firstDetail = gachaDetailIds.isEmpty() ? 13L : gachaDetailIds.get(0);
+        addTagged(objects, 207, 1L, firstDetail, now);
+        // MazeBonus (tag 133) & MazeMission (tag 151)
+        if (mazeBonusIds.isEmpty()) {
+            addTagged(objects, 133, 100001L, 1L, 1, 0.0f, null, 1.0f);
+        } else {
+            for (long[] mb : mazeBonusIds) addTagged(objects, 133, 100000L + mb[0], mb[0], 1, 0.0f, null, Float.intBitsToFloat((int) mb[1]));
+        }
+        if (mazeMissionIds.isEmpty()) {
+            addTagged(objects, 151, 190001L, 10001L, 100);
+        } else {
+            for (Long id : mazeMissionIds) addTagged(objects, 151, 180000L + id, id, 100);
+        }
+        // ShopProduct (tag 162), ViewedShopProduct (tag 182), RegistrationLimitedShopProduct (tag 283)
+        MsgPack.DateTimeOffsetUtc epoch = MsgPack.DateTimeOffsetUtc.unixEpoch();
+        MsgPack.DateTimeOffsetUtc yesterday = new MsgPack.DateTimeOffsetUtc(now.epochSeconds - 86400L, 0);
+        MsgPack.DateTimeOffsetUtc nextMonth = new MsgPack.DateTimeOffsetUtc(now.epochSeconds + 30L * 86400L, 0);
+        if (shopProducts.isEmpty()) {
+            for (long[] def : new long[][] { {13,4},{20,5},{25,6},{43,2},{63,12} }) {
+                addTagged(objects, 162, 100000L + def[0], def[0], epoch, shopBoughtCounts.getOrDefault(def[0], 0));
+                if (def[1] == 12) addTagged(objects, 283, 200000L + def[0], def[0], yesterday, nextMonth);
+            }
+        } else {
+            for (long[] sp : shopProducts) {
+                addTagged(objects, 162, 100000L + sp[0], sp[0], epoch, shopBoughtCounts.getOrDefault(sp[0], 0));
+                if (sp[1] == 12) addTagged(objects, 283, 200000L + sp[0], sp[0], yesterday, nextMonth);
+            }
+        }
+        for (Long vid : viewedShopProducts) addTagged(objects, 182, 10000L + vid, vid);
+        // Flash (tag 180)
+        long flId = flashIds.isEmpty() ? 1003L : flashIds.get(0);
+        addTagged(objects, 180, 68000L + flId, flId, new MsgPack.DateTimeOffsetUtc(now.epochSeconds + 86400L, 0));
+        // TypeEquipment (tag 196)
+        List<Long> teList = typeEquipIds.isEmpty() ? Collections.singletonList(11L) : typeEquipIds;
+        for (Long id : teList) addTagged(objects, 196, 120000L + id, id, 1, 0.0f, 0, 0, 0);
+        // GradualMissionGroup (tag 239)
+        List<Long> gmList = gradualMissionGroupIds.isEmpty() ? Collections.singletonList(1L) : gradualMissionGroupIds;
+        for (Long id : gmList) addTagged(objects, 239, 700000L + id, id, yesterday, null, false);
+        // SdCharacter (tag 295)
+        List<Long> sdList = sdCharIds.isEmpty() ? java.util.Arrays.asList(1L, 2L) : sdCharIds;
+        for (Long id : sdList) addTagged(objects, 295, 790000L + id, id, false);
+
+        return objects;
+    }
+
+    // ---- Tier 2 Mutation Helpers ----
+    public synchronized void addMoney(long delta) { money += delta; }
+    public synchronized int getGachaRollCount(long detailId) { return gachaRollCounts.getOrDefault(detailId, 10); }
+    public synchronized void recordGachaRoll(long detailId) { gachaRollCount++; }
+
+    public synchronized Object[] setSceneBranch(long sceneId, long branchMasterId, long selectionId) {
+        sceneBranchSelections.put(branchMasterId, selectionId);
+        persistState();
+        return new Object[] { 11, new Object[] { 17_000_000L + branchMasterId, branchMasterId, selectionId } };
+    }
+
+    public synchronized void resetSceneBranches(Long branchMasterId) {
+        if (branchMasterId == null) sceneBranchSelections.clear();
+        else sceneBranchSelections.remove(branchMasterId);
+        persistState();
+    }
+
+    public synchronized Object[] setGachaWish(long gachaId, long[] wishes) {
+        gachaWishes.put(gachaId, wishes);
+        persistState();
+        Object[] row = new Object[21];
+        row[0] = 400000L + gachaId;
+        row[1] = gachaId;
+        row[2] = true;
+        for (int i = 0; i < 18; i++) row[3 + i] = (i < wishes.length && wishes[i] > 0) ? wishes[i] : null;
+        return new Object[] { 125, row };
+    }
+
+    public synchronized ExchangeResult exchangeThing(long thingId, int qty) {
+        ExchangeMaster m = exchangeMasterById.get(thingId);
+        int rType = m != null ? m.rewardType : 1;
+        long rId = m != null ? m.rewardId : 10001L;
+        int rQty = m != null ? m.rewardQty : 1;
+        long exId = m != null ? m.exchangeMasterId : 1000L;
+        int newQty = exchangeCounts.getOrDefault(thingId, 0) + qty;
+        exchangeCounts.put(thingId, newQty);
+        persistState();
+        Object[] tag81 = new Object[] { 81, new Object[] { 300000L + thingId, exId, thingId, newQty } };
+        return new ExchangeResult(rType, rId, rQty, tag81);
+    }
+
+    public synchronized void purchaseShopProduct(long prodId) {
+        shopBoughtCounts.put(prodId, shopBoughtCounts.getOrDefault(prodId, 0) + 1);
+        persistState();
+    }
+
+    public synchronized void markShopProductViewed(long prodId) {
+        viewedShopProducts.add(prodId);
+        persistState();
+    }
+
+    public synchronized void consumeItem(long itemId, int qty) {
+        for (long[] it : items) {
+            if (it[0] == itemId) {
+                it[1] = Math.max(0L, it[1] - qty);
+                break;
+            }
+        }
+    }
+
+    public synchronized List<Object[]> rollModuleGears(long moduleId, long itemMasterId) {
+        List<Object[]> res = new ArrayList<>(3);
+        res.add(new Object[] { 1, "ATK Boost", 1, 120.0f, 3 });
+        res.add(new Object[] { 2, "CRIT Rate", 2, 4.5f, 3 });
+        res.add(new Object[] { 3, "HP Boost", 3, 450.0f, 2 });
+        pendingModuleGears.put(moduleId, res);
+        return res;
+    }
+
+    public synchronized List<Object[]> acceptModuleGears(long moduleId) {
+        List<Object[]> out = new ArrayList<>(3);
+        for (int order = 1; order <= 3; order++) {
+            out.add(new Object[] { 226, new Object[] { 300000L + (moduleId % 10000L) * 10L + order, moduleId, order, false, (long) order, 1L } });
+        }
+        pendingModuleGears.remove(moduleId);
+        return out;
+    }
+
+    public synchronized Object[] buildCharacterTag40(long charId, int level) {
+        for (CharEntry ch : characters) {
+            if (ch.id == charId || ch.masterId == charId) {
+                return new Object[] { 40, new Object[] { ch.id, ch.masterId, ch.rarity, level, 20, 999999L, 10, 50000L, null, null } };
+            }
+        }
+        return null;
+    }
+
+    public synchronized List<RelicEntry> pickMazeRelics(int count) {
+        List<RelicEntry> out = new ArrayList<>(count);
+        if (mazeRelics.isEmpty()) {
+            out.add(new RelicEntry(1L, "Tactical Core", "Increases ATK.", "10001", 3));
+            out.add(new RelicEntry(2L, "Shield Matrix", "Increases DEF.", "10002", 3));
+            out.add(new RelicEntry(3L, "Vital Cell", "Increases HP.", "10003", 2));
+        } else {
+            for (int i = 0; i < Math.min(count, mazeRelics.size()); i++) out.add(mazeRelics.get(i));
+        }
+        return out;
+    }
+
+    public synchronized String getMazeBgAsset(long mazeId) {
+        return mazeBgAssets.getOrDefault(mazeId, "60020");
+    }
+
+    private static String asStr(List<?> row, int idx, String fallback) {
+        if (idx >= row.size() || row.get(idx) == null) return fallback;
+        return String.valueOf(row.get(idx));
+    }
+
+    private static void addTagged(List<Object[]> objects, int tag, Object... fields) {
+        objects.add(new Object[] { tag, fields });
+    }
+
+    private static long asLong(List<?> row, int idx, long fallback) {
+        if (idx >= row.size()) return fallback;
+        Object v = row.get(idx);
+        return v instanceof Number ? ((Number) v).longValue() : fallback;
+    }
+}

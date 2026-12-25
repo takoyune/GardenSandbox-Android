@@ -121,6 +121,22 @@ More fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 
 ---
 
+## Embedded Server Source
+
+The embedded Java server (`tools/server_java/`) and its PC tests are open-source in this repo so anyone can inspect, improve, and test the local server. The APK patcher script, signing keys, and game binaries are excluded.
+
+### Compile & Test the Java Server
+- **JDK 17** (`javac`, `java`)
+- Supply your own `master_data.bin` and scenes folder inside `04-artifacts/` (gitignored):
+  ```powershell
+  javac -encoding UTF-8 -d 04-artifacts/test_java/classes tools/server_java/com/takoyune/*.java tools/server_java/Test*.java
+  java -cp 04-artifacts/test_java/classes TestMsgPack 04-artifacts/master_data.bin
+  java -cp 04-artifacts/test_java/classes TestSaveStore 04-artifacts/master_data.bin
+  java -cp 04-artifacts/test_java/classes TestLocalServer 04-artifacts/master_data.bin
+  ```
+
+---
+
 ## Documentation
 
 - [Release Notes (v1.0.2 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.2.md)
@@ -141,4 +157,4 @@ More fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 
 ## Disclaimer
 
-This repository is for software preservation, interoperability, and educational documentation. All original game assets and trademarks belong to their respective owners. **Private build scripts, server source code, signing keys, and game binaries are intentionally excluded from this repository.**
+This repository is for software preservation, interoperability, and educational documentation. All original game assets and trademarks belong to their respective owners. **Signing keys, compiled game binaries, and personal save files are excluded from this repository.**

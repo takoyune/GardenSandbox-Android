@@ -50,3 +50,12 @@ When filing a [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md), please include
 - **Exact screen/tab** (Boot, Home, Episodes, Group, Gacha, Shop, Exchange, Maze, Arena, Modules)
 - **Steps to reproduce** and a **screenshot** (crop/blur anything personal)
 - *(Optional, if using ADB)* Relevant crash snippet from `adb logcat -d -s Unity AndroidRuntime`
+
+---
+
+## 3. Contributing Code
+
+The embedded Java server (`tools/server_java/`) is open-source:
+1. Follow the **Embedded Server Source** instructions in [README.md](README.md).
+2. Run `TestMsgPack`, `TestSaveStore`, and `TestLocalServer` (and `javac -Xlint:all`) before opening a PR.
+3. Never commit `tools/build_private_apk.py`, `.apk`, `.jks`, `.dex`, `.bin`, `.bundle`, `04-artifacts/`, or `private_save.json`.
