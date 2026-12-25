@@ -49,6 +49,20 @@ public final class SaveStore {
         }
     }
 
+    /** Mutable per-character progression (mirrors PC CharacterRecord defaults). */
+    public static final class CharProgress {
+        public int level = 100;
+        public int rarity;
+        public int affectionLevel = 20;
+        public int affectionLevelPoint = 999999;
+        public int operatingSystemLevel = 10;
+        public int combatPower = 50000;
+
+        CharProgress(int rarity) {
+            this.rarity = rarity;
+        }
+    }
+
     public static final class SkillEntry {
         public final long id;
         public final long charMasterId;
@@ -153,6 +167,16 @@ public final class SaveStore {
     public final Map<Long, Integer> shopBoughtCounts = new HashMap<>();
     public final Set<Long> viewedShopProducts = new HashSet<>();
     public final Map<Long, List<Object[]>> pendingModuleGears = new HashMap<>();
+    // Character progression state (persisted; absent in old saves = defaults)
+    public final Map<Long, CharProgress> charProgressById = new HashMap<>();
+    public final Map<Long, Integer> skillLevelByMasterId = new HashMap<>();
+    public final Map<Long, Integer> actuatorLevelByMasterId = new HashMap<>();
+    public int levelLinkMaxSlot = 10;
+    public int levelLinkMaxLevel = 200;
+    public int levelLinkUpperLevel = 206;
+    public boolean levelLinkLocked = false;
+    public final Map<Integer, Long> levelLinkSlots = new TreeMap<>(); // position -> characterMasterId
+    private boolean levelLinkSlotsLoaded = false;
     public long money = MONEY;
     public int gachaRollCount = 0;
 
@@ -167,6 +191,12 @@ public final class SaveStore {
 
         parseMasterRows(rows);
         loadPersistedState();
+        if (!levelLinkSlotsLoaded) {
+            int llCount = Math.min(5, characters.size());
+            for (int i = 0; i < llCount; i++) {
+                levelLinkSlots.put(i + 1, characters.get(i).masterId);
+            }
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -393,6 +423,10 @@ public final class SaveStore {
             parseIntMapSection(text, "shopBoughtCounts", shopBoughtCounts);
             parseLongListSection(text, "viewedShopProducts", viewedShopProducts);
             parseWishMapSection(text, "gachaWishes", gachaWishes);
+            parseCharProgressSection(text);
+            parseIntMapSection(text, "skillLevels", skillLevelByMasterId);
+            parseIntMapSection(text, "actuatorLevels", actuatorLevelByMasterId);
+            parseLevelLinkSection(text);
         } catch (Exception ignored) {
         }
     }
@@ -464,6 +498,55 @@ public final class SaveStore {
         }
     }
 
+    private void parseCharProgressSection(String json) {
+        String body = extractBracketContent(json, "charProgress", '{', '}');
+        if (body == null || body.isEmpty()) return;
+        int pos = 0;
+        while (pos < body.length()) {
+            int q1 = body.indexOf('"', pos);
+            if (q1 < 0) break;
+            int q2 = body.indexOf('"', q1 + 1);
+            int lb = body.indexOf('[', q2);
+            int rb = body.indexOf(']', lb);
+            if (q2 < 0 || lb < 0 || rb < 0) break;
+            long charId = Long.parseLong(body.substring(q1 + 1, q2));
+            String[] parts = body.substring(lb + 1, rb).split(",");
+            CharEntry ch = findCharacter(charId);
+            CharProgress p = new CharProgress(ch != null ? ch.rarity : 5);
+            if (parts.length > 0 && !parts[0].trim().isEmpty()) p.level = Integer.parseInt(parts[0].trim());
+            if (parts.length > 1 && !parts[1].trim().isEmpty()) p.rarity = Integer.parseInt(parts[1].trim());
+            if (parts.length > 2 && !parts[2].trim().isEmpty()) p.affectionLevel = Integer.parseInt(parts[2].trim());
+            if (parts.length > 3 && !parts[3].trim().isEmpty()) p.affectionLevelPoint = Integer.parseInt(parts[3].trim());
+            if (parts.length > 4 && !parts[4].trim().isEmpty()) p.operatingSystemLevel = Integer.parseInt(parts[4].trim());
+            if (parts.length > 5 && !parts[5].trim().isEmpty()) p.combatPower = Integer.parseInt(parts[5].trim());
+            charProgressById.put(charId, p);
+            pos = rb + 1;
+        }
+    }
+
+    private void parseLevelLinkSection(String json) {
+        String state = extractBracketContent(json, "levelLink", '[', ']');
+        if (state != null && !state.isEmpty()) {
+            String[] parts = state.split(",");
+            if (parts.length > 0 && !parts[0].trim().isEmpty()) levelLinkMaxSlot = Integer.parseInt(parts[0].trim());
+            if (parts.length > 1 && !parts[1].trim().isEmpty()) levelLinkMaxLevel = Integer.parseInt(parts[1].trim());
+            if (parts.length > 2 && !parts[2].trim().isEmpty()) levelLinkUpperLevel = Integer.parseInt(parts[2].trim());
+            if (parts.length > 3 && !parts[3].trim().isEmpty()) levelLinkLocked = Integer.parseInt(parts[3].trim()) != 0;
+        }
+        String slots = extractBracketContent(json, "levelLinkSlots", '{', '}');
+        if (slots != null) {
+            levelLinkSlotsLoaded = true;
+            if (!slots.isEmpty()) {
+                for (String pair : slots.split(",")) {
+                    String[] kv = pair.replace("\"", "").split(":");
+                    if (kv.length == 2) {
+                        levelLinkSlots.put(Integer.parseInt(kv[0].trim()), Long.parseLong(kv[1].trim()));
+                    }
+                }
+            }
+        }
+    }
+
     public synchronized void markEpisodeRead(long episodeId) {
         markEpisodeRead(episodeId, 0L);
     }
@@ -508,6 +591,31 @@ public final class SaveStore {
                 }
                 sb.append(']');
                 firstW = false;
+            }
+            sb.append("},\"charProgress\":{");
+            boolean firstP = true;
+            for (Map.Entry<Long, CharProgress> e : new TreeMap<>(charProgressById).entrySet()) {
+                if (!firstP) sb.append(',');
+                CharProgress p = e.getValue();
+                sb.append('"').append(e.getKey()).append("\":[")
+                    .append(p.level).append(',').append(p.rarity).append(',')
+                    .append(p.affectionLevel).append(',').append(p.affectionLevelPoint).append(',')
+                    .append(p.operatingSystemLevel).append(',').append(p.combatPower).append(']');
+                firstP = false;
+            }
+            sb.append("},\"skillLevels\":{");
+            appendIntMap(sb, skillLevelByMasterId);
+            sb.append("},\"actuatorLevels\":{");
+            appendIntMap(sb, actuatorLevelByMasterId);
+            sb.append("},\"levelLink\":[")
+                .append(levelLinkMaxSlot).append(',').append(levelLinkMaxLevel).append(',')
+                .append(levelLinkUpperLevel).append(',').append(levelLinkLocked ? 1 : 0)
+                .append("],\"levelLinkSlots\":{");
+            boolean firstS = true;
+            for (Map.Entry<Integer, Long> e : levelLinkSlots.entrySet()) {
+                if (!firstS) sb.append(',');
+                sb.append('"').append(e.getKey()).append("\":").append(e.getValue());
+                firstS = false;
             }
             sb.append("}}");
             fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
@@ -583,8 +691,10 @@ public final class SaveStore {
         // Characters (tag 40) & default costume map
         Map<Long, Long> defaultCostumeByBase = new HashMap<>();
         for (CharEntry ch : characters) {
+            CharProgress p = progressOf(ch);
             addTagged(objects, 40,
-                ch.id, ch.masterId, ch.rarity, 100, 20, 999999L, 10, 50000L,
+                ch.id, ch.masterId, p.rarity, p.level, p.affectionLevel,
+                (long) p.affectionLevelPoint, p.operatingSystemLevel, (long) p.combatPower,
                 null, null);
             if (ch.baseId > 0 && !defaultCostumeByBase.containsKey(ch.baseId)) {
                 defaultCostumeByBase.put(ch.baseId, ch.masterId);
@@ -605,7 +715,8 @@ public final class SaveStore {
         // CharacterSkill (tag 55)
         long skIdx = 100001L;
         for (SkillEntry sk : skills) {
-            addTagged(objects, 55, skIdx++, sk.charMasterId, sk.id, 5);
+            addTagged(objects, 55, skIdx++, sk.charMasterId, sk.id,
+                skillLevelByMasterId.getOrDefault(sk.id, 5));
         }
 
         // Location (tag 75)
@@ -679,12 +790,12 @@ public final class SaveStore {
         addTagged(objects, 85, USER_ID, 1);
 
         // LevelLink (tag 60), LevelLinkSlot (tag 62), LevelLinkSyncLevel (tag 140)
-        addTagged(objects, 60, USER_ID, 10, 200, 206, false);
-        int llCount = Math.min(5, characters.size());
-        for (int i = 0; i < llCount; i++) {
-            CharEntry ch = characters.get(i);
-            addTagged(objects, 62, 200001L + i, USER_ID, ch.masterId, null, i + 1);
-            addTagged(objects, 140, 210001L + i, ch.masterId, 100);
+        addTagged(objects, 60, USER_ID, levelLinkMaxSlot, levelLinkMaxLevel, levelLinkUpperLevel, levelLinkLocked);
+        for (Map.Entry<Integer, Long> slot : levelLinkSlots.entrySet()) {
+            int position = slot.getKey();
+            long charMasterId = slot.getValue();
+            addTagged(objects, 62, 200000L + position, USER_ID, charMasterId, null, position);
+            addTagged(objects, 140, 210000L + position, charMasterId, getCharacterLevel(charMasterId));
         }
 
         // SerialCodeStatus (tag 267), Account (tag 272), Tutorial (tag 146), VipRank (tag 181)
@@ -748,9 +859,13 @@ public final class SaveStore {
         for (Long id : trList) addTagged(objects, 23, 1900000L + id, id, false);
         // Actuator (tag 33)
         if (actuatorIds.isEmpty()) {
-            for (long id = 1; id <= 9; id++) addTagged(objects, 33, 40000L + id, id, 1);
+            for (long id = 1; id <= 9; id++) {
+                addTagged(objects, 33, 40000L + id, id, actuatorLevelByMasterId.getOrDefault(id, 1));
+            }
         } else {
-            for (Long id : actuatorIds) addTagged(objects, 33, 40000L + id, id, 1);
+            for (Long id : actuatorIds) {
+                addTagged(objects, 33, 40000L + id, id, actuatorLevelByMasterId.getOrDefault(id, 1));
+            }
         }
         // Volunteer (tag 36)
         long vSeq = 2700001L;
@@ -902,12 +1017,7 @@ public final class SaveStore {
     }
 
     public synchronized void consumeItem(long itemId, int qty) {
-        for (long[] it : items) {
-            if (it[0] == itemId) {
-                it[1] = Math.max(0L, it[1] - qty);
-                break;
-            }
-        }
+        consumeItemLocked(itemId, qty);
     }
 
     public synchronized List<Object[]> rollModuleGears(long moduleId, long itemMasterId) {
@@ -928,13 +1038,216 @@ public final class SaveStore {
         return out;
     }
 
-    public synchronized Object[] buildCharacterTag40(long charId, int level) {
+    // ---- Character progression (level / rarity / skill / OS / present / LevelLink) ----
+    // Semantics mirror the PC GardenSandbox ProgressionEndpoints reference:
+    // defaults Lv100, affection 20, OS 10, combat power 50000; rarity cap 14.
+
+    public synchronized CharEntry findCharacter(long charId) {
         for (CharEntry ch : characters) {
-            if (ch.id == charId || ch.masterId == charId) {
-                return new Object[] { 40, new Object[] { ch.id, ch.masterId, ch.rarity, level, 20, 999999L, 10, 50000L, null, null } };
-            }
+            if (ch.id == charId || ch.masterId == charId) return ch;
         }
         return null;
+    }
+
+    private CharProgress progressOf(CharEntry ch) {
+        return charProgressById.computeIfAbsent(ch.id, id -> new CharProgress(ch.rarity));
+    }
+
+    public synchronized int getCharacterLevel(long charId) {
+        CharEntry ch = findCharacter(charId);
+        return ch == null ? 100 : progressOf(ch).level;
+    }
+
+    public synchronized Object[] buildCharacterTag40(long charId) {
+        CharEntry ch = findCharacter(charId);
+        if (ch == null) return null;
+        CharProgress p = progressOf(ch);
+        return new Object[] { 40, new Object[] {
+            ch.id, ch.masterId, p.rarity, p.level, p.affectionLevel,
+            (long) p.affectionLevelPoint, p.operatingSystemLevel, (long) p.combatPower,
+            null, null } };
+    }
+
+    private void applyCharacterLevel(CharEntry ch, int targetLevel) {
+        CharProgress p = progressOf(ch);
+        int clamped = Math.max(1, Math.min(500, targetLevel));
+        int delta = Math.max(0, clamped - p.level);
+        p.level = clamped;
+        p.combatPower += delta * 150;
+    }
+
+    /** Returns the updated tag-40 row, or null for an unknown character. */
+    public synchronized Object[] levelUpCharacter(long charId, int targetLevel) {
+        CharEntry ch = findCharacter(charId);
+        if (ch == null) return null;
+        applyCharacterLevel(ch, targetLevel);
+        persistState();
+        return buildCharacterTag40(ch.id);
+    }
+
+    /** Batch level up; each pair is [charId, targetLevel]. One persist for the batch. */
+    public synchronized List<Object[]> levelUpCharacters(List<long[]> pairs) {
+        List<Object[]> present = new ArrayList<>();
+        for (long[] pair : pairs) {
+            if (pair.length < 2) continue;
+            CharEntry ch = findCharacter(pair[0]);
+            if (ch == null) continue;
+            applyCharacterLevel(ch, (int) pair[1]);
+            present.add(buildCharacterTag40(ch.id));
+        }
+        if (!present.isEmpty()) persistState();
+        return present;
+    }
+
+    public synchronized Object[] activateCharacterRarity(long charId) {
+        CharEntry ch = findCharacter(charId);
+        if (ch == null) return null;
+        CharProgress p = progressOf(ch);
+        if (p.rarity < 14) {
+            p.rarity += 1;
+            p.combatPower += 500;
+            persistState();
+        }
+        return buildCharacterTag40(ch.id);
+    }
+
+    public synchronized Object[] levelUpOperatingSystem(long charId) {
+        CharEntry ch = findCharacter(charId);
+        if (ch == null) return null;
+        CharProgress p = progressOf(ch);
+        p.operatingSystemLevel += 1;
+        p.combatPower += 120;
+        persistState();
+        return buildCharacterTag40(ch.id);
+    }
+
+    public synchronized Object[] resetCharacterLevel(long charId) {
+        CharEntry ch = findCharacter(charId);
+        if (ch == null) return null;
+        progressOf(ch).level = 1;
+        persistState();
+        return buildCharacterTag40(ch.id);
+    }
+
+    /** Gifts are [itemMasterId, qty] pairs; affection mirrors the PC reference. */
+    public synchronized Object[] presentToCharacter(long charId, List<long[]> gifts) {
+        CharEntry ch = findCharacter(charId);
+        if (ch == null) return null;
+        int totalQty = 0;
+        for (long[] gift : gifts) {
+            if (gift.length < 1) continue;
+            int qty = gift.length > 1 ? (int) gift[1] : 1;
+            totalQty += Math.max(1, qty);
+            consumeItemLocked(gift[0], qty);
+        }
+        CharProgress p = progressOf(ch);
+        p.affectionLevel = Math.min(30, p.affectionLevel + Math.max(1, totalQty));
+        p.affectionLevelPoint += Math.max(1, totalQty) * 100;
+        persistState();
+        return buildCharacterTag40(ch.id);
+    }
+
+    private void consumeItemLocked(long itemId, int qty) {
+        if (qty <= 0) return;
+        for (long[] it : items) {
+            if (it[0] == itemId) {
+                it[1] = Math.max(0L, it[1] - qty);
+                return;
+            }
+        }
+    }
+
+    /** Returns the updated tag-55 row, or null when the skill is unknown. */
+    public synchronized Object[] levelUpCharacterSkill(long charId, long skillMasterId) {
+        CharEntry ch = findCharacter(charId);
+        int skillIndex = -1;
+        SkillEntry found = null;
+        for (int i = 0; i < skills.size(); i++) {
+            if (skills.get(i).id == skillMasterId) {
+                skillIndex = i;
+                found = skills.get(i);
+                break;
+            }
+        }
+        if (found == null && ch == null) return null;
+        int next = skillLevelByMasterId.getOrDefault(skillMasterId, 5) + 1;
+        skillLevelByMasterId.put(skillMasterId, next);
+        persistState();
+        long rowId = skillIndex >= 0 ? 100001L + skillIndex : 100001L + skills.size();
+        long ownerMasterId = found != null ? found.charMasterId : ch.masterId;
+        return new Object[] { 55, new Object[] { rowId, ownerMasterId, skillMasterId, next } };
+    }
+
+    /** Returns the updated tag-33 row. */
+    public synchronized Object[] levelUpActuator(long actuatorMasterId) {
+        int next = actuatorLevelByMasterId.getOrDefault(actuatorMasterId, 1) + 1;
+        actuatorLevelByMasterId.put(actuatorMasterId, next);
+        persistState();
+        return new Object[] { 33, new Object[] { 40000L + actuatorMasterId, actuatorMasterId, next } };
+    }
+
+    private Object[] levelLinkStateRow() {
+        return new Object[] { 60, new Object[] {
+            USER_ID, levelLinkMaxSlot, levelLinkMaxLevel, levelLinkUpperLevel, levelLinkLocked } };
+    }
+
+    private Object[] levelLinkSlotRow(int position, long charMasterId) {
+        return new Object[] { 62, new Object[] { 200000L + position, USER_ID, charMasterId, null, position } };
+    }
+
+    private Object[] levelLinkSyncRow(int position, long charMasterId) {
+        return new Object[] { 140, new Object[] {
+            210000L + position, charMasterId, getCharacterLevel(charMasterId) } };
+    }
+
+    public synchronized List<Object[]> openLevelLinkSlot(int position) {
+        if (position < 1) return Collections.emptyList();
+        levelLinkMaxSlot = Math.max(levelLinkMaxSlot, position);
+        persistState();
+        return Collections.singletonList(levelLinkStateRow());
+    }
+
+    public synchronized List<Object[]> unlockLevelLink() {
+        levelLinkMaxLevel += 5;
+        levelLinkUpperLevel += 5;
+        levelLinkLocked = false;
+        persistState();
+        return Collections.singletonList(levelLinkStateRow());
+    }
+
+    public synchronized List<Object[]> lockLevelLink() {
+        levelLinkLocked = true;
+        persistState();
+        return Collections.singletonList(levelLinkStateRow());
+    }
+
+    /** Empty list when the position or character is invalid (fail-closed). */
+    public synchronized List<Object[]> setLevelLinkSlot(int position, long charId) {
+        CharEntry ch = findCharacter(charId);
+        if (position < 1 || ch == null) return Collections.emptyList();
+        // A student occupies one slot; setting it elsewhere moves it.
+        levelLinkSlots.values().removeIf(v -> v == ch.masterId);
+        levelLinkSlots.put(position, ch.masterId);
+        persistState();
+        List<Object[]> present = new ArrayList<>(2);
+        present.add(levelLinkSlotRow(position, ch.masterId));
+        present.add(levelLinkSyncRow(position, ch.masterId));
+        return present;
+    }
+
+    /** Returns the removed tag-62 row for the deleted delta, or null. */
+    public synchronized Object[] removeLevelLinkSlot(int position) {
+        Long removed = levelLinkSlots.remove(position);
+        if (removed == null) return null;
+        persistState();
+        return levelLinkSlotRow(position, removed);
+    }
+
+    public synchronized List<Object[]> releaseLevelLinkCoolTime(int position) {
+        Long charMasterId = levelLinkSlots.get(position);
+        if (charMasterId == null) return Collections.emptyList();
+        // Cool time is not tracked locally; the slot row already carries null.
+        return Collections.singletonList(levelLinkSlotRow(position, charMasterId));
     }
 
     public synchronized List<RelicEntry> pickMazeRelics(int count) {
