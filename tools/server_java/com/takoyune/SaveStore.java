@@ -40,12 +40,92 @@ public final class SaveStore {
         public final long masterId;
         public final long baseId;
         public final int rarity;
+        public final int charType;
 
         public CharEntry(long id, long masterId, long baseId, int rarity) {
+            this(id, masterId, baseId, rarity, 1);
+        }
+
+        public CharEntry(long id, long masterId, long baseId, int rarity, int charType) {
             this.id = id;
             this.masterId = masterId;
             this.baseId = baseId;
             this.rarity = rarity;
+            this.charType = charType;
+        }
+    }
+
+    public static final class ModuleEntry {
+        public final long id;
+        public final long charId;
+        public final long moduleMasterId;
+        public int tier;
+        public int level;
+
+        public ModuleEntry(long id, long charId, long moduleMasterId, int tier, int level) {
+            this.id = id;
+            this.charId = charId;
+            this.moduleMasterId = moduleMasterId;
+            this.tier = tier;
+            this.level = level;
+        }
+    }
+
+    public static final class ModuleGearMaster {
+        public final long id;
+        public final String title;
+        public final int effectType;
+
+        public ModuleGearMaster(long id, String title, int effectType) {
+            this.id = id;
+            this.title = title;
+            this.effectType = effectType;
+        }
+    }
+
+    public static final class ModuleGearEffect {
+        public final long effectId;
+        public final long gearMasterId;
+        public final float effectValue;
+        public final int rank;
+
+        public ModuleGearEffect(long effectId, long gearMasterId, float effectValue, int rank) {
+            this.effectId = effectId;
+            this.gearMasterId = gearMasterId;
+            this.effectValue = effectValue;
+            this.rank = rank;
+        }
+    }
+
+    public static final class ModuleGearEntry {
+        public final long id;
+        public final long moduleId;
+        public final int order;
+        public boolean isLocked;
+        public long effectMasterId;
+        public long itemMasterId;
+
+        public ModuleGearEntry(long id, long moduleId, int order, boolean isLocked, long effectMasterId, long itemMasterId) {
+            this.id = id;
+            this.moduleId = moduleId;
+            this.order = order;
+            this.isLocked = isLocked;
+            this.effectMasterId = effectMasterId;
+            this.itemMasterId = itemMasterId;
+        }
+    }
+
+    private static final class PendingGearRoll {
+        final int order;
+        final long effectMasterId;
+        final long itemMasterId;
+        final boolean isLocked;
+
+        PendingGearRoll(int order, long effectMasterId, long itemMasterId, boolean isLocked) {
+            this.order = order;
+            this.effectMasterId = effectMasterId;
+            this.itemMasterId = itemMasterId;
+            this.isLocked = isLocked;
         }
     }
 
@@ -164,12 +244,21 @@ public final class SaveStore {
     public final List<RelicEntry> mazeRelics = new ArrayList<>();
     public final Map<Long, String> mazeBgAssets = new HashMap<>();
     public final List<Long> moduleMasterIds = new ArrayList<>();
+    public final Map<Integer, List<Long>> modulesByType = new HashMap<>();
+    public final List<ModuleEntry> modules = new ArrayList<>();
+    public final Map<Long, ModuleEntry> moduleById = new HashMap<>();
+    public final Map<Long, ModuleGearMaster> moduleGearMasters = new HashMap<>();
+    public final List<ModuleGearEffect> moduleGearEffects = new ArrayList<>();
+    public final Map<Long, ModuleGearEffect> moduleGearEffectById = new HashMap<>();
+    public final List<ModuleGearEntry> moduleGears = new ArrayList<>();
+    private final Map<Long, List<PendingGearRoll>> pendingGearRolls = new HashMap<>();
+    private final Map<Long, int[]> savedModuleProgress = new HashMap<>(); // moduleId -> [tier, level]
+    private final java.util.Random gearRng = new java.util.Random();
     public final Map<Long, Long> sceneBranchSelections = new TreeMap<>(); // branchMasterId -> selectionId
     public final Map<Long, long[]> gachaWishes = new HashMap<>();
     public final Map<Long, Integer> exchangeCounts = new HashMap<>();
     public final Map<Long, Integer> shopBoughtCounts = new HashMap<>();
     public final Set<Long> viewedShopProducts = new HashSet<>();
-    public final Map<Long, List<Object[]>> pendingModuleGears = new HashMap<>();
     // Character progression state (persisted; absent in old saves = defaults)
     public final Map<Long, CharProgress> charProgressById = new HashMap<>();
     public final Map<Long, Integer> skillLevelByMasterId = new HashMap<>();
@@ -195,6 +284,7 @@ public final class SaveStore {
 
         parseMasterRows(rows);
         loadPersistedState();
+        populateModules();
         if (!levelLinkSlotsLoaded) {
             int llCount = Math.min(5, characters.size());
             for (int i = 0; i < llCount; i++) {
@@ -239,7 +329,9 @@ public final class SaveStore {
                         long baseId = asLong(row, 1, 0L);
                         int rarity = (int) asLong(row, 5, 5L);
                         if (rarity <= 0) rarity = 5;
-                        characters.add(new CharEntry(cId, cId, baseId, rarity));
+                        int charType = (int) asLong(row, 6, 1L);
+                        if (charType <= 0) charType = 1;
+                        characters.add(new CharEntry(cId, cId, baseId, rarity, charType));
                     }
                     break;
                 }
@@ -408,7 +500,37 @@ public final class SaveStore {
                 }
                 case 179: { long v = asLong(row, 0, 0L); if (v > 0 && flashIds.isEmpty()) flashIds.add(v); break; }
                 case 186: { long v = asLong(row, 0, 0L); if (v > 0) mazeMissionIds.add(v); break; }
-                case 218: { long v = asLong(row, 0, 0L); if (v > 0 && moduleMasterIds.size() < 9) moduleMasterIds.add(v); break; }
+                case 218: {
+                    long v = asLong(row, 0, 0L);
+                    int modType = (int) asLong(row, 1, 1L);
+                    if (v > 0) {
+                        if (moduleMasterIds.size() < 9) moduleMasterIds.add(v);
+                        modulesByType.computeIfAbsent(modType, k -> new ArrayList<>()).add(v);
+                    }
+                    break;
+                }
+                case 222: { // ModuleGearMaster
+                    long gmId = asLong(row, 0, 0L);
+                    if (gmId > 0) {
+                        String title = asStr(row, 1, "Gear");
+                        int effType = (int) asLong(row, 2, 1L);
+                        moduleGearMasters.put(gmId, new ModuleGearMaster(gmId, title, effType));
+                    }
+                    break;
+                }
+                case 223: { // ModuleGearEffectMaster
+                    long effId = asLong(row, 0, 0L);
+                    long gmId = asLong(row, 1, 0L);
+                    if (effId > 0 && gmId > 0) {
+                        float val = row.size() > 2 && row.get(2) instanceof Number
+                            ? ((Number) row.get(2)).floatValue() : 0.0f;
+                        int rank = (int) asLong(row, 3, 1L);
+                        ModuleGearEffect eff = new ModuleGearEffect(effId, gmId, val, rank);
+                        moduleGearEffects.add(eff);
+                        moduleGearEffectById.put(effId, eff);
+                    }
+                    break;
+                }
                 case 237: { long v = asLong(row, 0, 0L); if (v > 0) gradualMissionGroupIds.add(v); break; }
                 case 294: { long v = asLong(row, 0, 0L); if (v > 0) sdCharIds.add(v); break; }
                 default:
@@ -439,6 +561,8 @@ public final class SaveStore {
             parseIntMapSection(text, "skillLevels", skillLevelByMasterId);
             parseIntMapSection(text, "actuatorLevels", actuatorLevelByMasterId);
             parseLevelLinkSection(text);
+            parseModuleProgressSection(text);
+            parseModuleGearsSection(text);
         } catch (Exception ignored) {
         }
     }
@@ -629,7 +753,24 @@ public final class SaveStore {
                 sb.append('"').append(e.getKey()).append("\":").append(e.getValue());
                 firstS = false;
             }
-            sb.append("}}");
+            sb.append("},\"moduleProgress\":{");
+            boolean firstM = true;
+            for (ModuleEntry m : modules) {
+                if (m.tier == 1 && m.level == 1) continue;
+                if (!firstM) sb.append(',');
+                sb.append('"').append(m.id).append("\":[").append(m.tier).append(',').append(m.level).append(']');
+                firstM = false;
+            }
+            sb.append("},\"moduleGears\":[");
+            boolean firstG = true;
+            for (ModuleGearEntry g : moduleGears) {
+                if (!firstG) sb.append(',');
+                sb.append('[').append(g.id).append(',').append(g.moduleId).append(',')
+                    .append(g.order).append(',').append(g.isLocked ? 1 : 0).append(',')
+                    .append(g.effectMasterId).append(',').append(g.itemMasterId).append(']');
+                firstG = false;
+            }
+            sb.append("]}");
             fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
             fos.flush();
         } catch (IOException ignored) {
@@ -977,6 +1118,13 @@ public final class SaveStore {
         // SdCharacter (tag 295)
         List<Long> sdList = sdCharIds.isEmpty() ? java.util.Arrays.asList(1L, 2L) : sdCharIds;
         for (Long id : sdList) addTagged(objects, 295, 790000L + id, id, false);
+        // Module (tag 225) & ModuleGear (tag 226)
+        for (ModuleEntry m : modules) {
+            addTagged(objects, 225, m.id, m.charId, m.moduleMasterId, m.tier, m.level);
+        }
+        for (ModuleGearEntry g : moduleGears) {
+            addTagged(objects, 226, g.id, g.moduleId, g.order, g.isLocked, g.effectMasterId, g.itemMasterId);
+        }
 
         return objects;
     }
@@ -1036,21 +1184,161 @@ public final class SaveStore {
         consumeItemLocked(itemId, qty);
     }
 
+    private void populateModules() {
+        long nextModId = 200001L;
+        for (CharEntry ch : characters) {
+            List<Long> typeMods = modulesByType.get(ch.charType);
+            if (typeMods == null || typeMods.isEmpty()) {
+                if (ch.charType == 2) typeMods = java.util.Arrays.asList(21L, 22L, 23L);
+                else if (ch.charType == 3) typeMods = java.util.Arrays.asList(31L, 32L, 33L);
+                else typeMods = java.util.Arrays.asList(11L, 12L, 13L);
+            }
+            for (Long modMasterId : typeMods) {
+                long id = nextModId++;
+                int[] saved = savedModuleProgress.get(id);
+                int tier = saved != null ? Math.max(1, saved[0]) : 1;
+                int level = saved != null ? Math.max(1, saved[1]) : 1;
+                ModuleEntry m = new ModuleEntry(id, ch.id, modMasterId, tier, level);
+                modules.add(m);
+                moduleById.put(id, m);
+            }
+        }
+    }
+
+    private void parseModuleProgressSection(String json) {
+        String body = extractBracketContent(json, "moduleProgress", '{', '}');
+        if (body == null || body.isEmpty()) return;
+        int pos = 0;
+        while (pos < body.length()) {
+            int q1 = body.indexOf('"', pos);
+            if (q1 < 0) break;
+            int q2 = body.indexOf('"', q1 + 1);
+            int lb = body.indexOf('[', q2);
+            int rb = body.indexOf(']', lb);
+            if (q2 < 0 || lb < 0 || rb < 0) break;
+            long modId = Long.parseLong(body.substring(q1 + 1, q2));
+            String[] parts = body.substring(lb + 1, rb).split(",");
+            int tier = parts.length > 0 && !parts[0].trim().isEmpty() ? Integer.parseInt(parts[0].trim()) : 1;
+            int level = parts.length > 1 && !parts[1].trim().isEmpty() ? Integer.parseInt(parts[1].trim()) : 1;
+            savedModuleProgress.put(modId, new int[] { tier, level });
+            pos = rb + 1;
+        }
+    }
+
+    private void parseModuleGearsSection(String json) {
+        String body = extractBracketContent(json, "moduleGears", '[', ']');
+        if (body == null || body.isEmpty()) return;
+        int pos = 0;
+        while (pos < body.length()) {
+            int lb = body.indexOf('[', pos);
+            if (lb < 0) break;
+            int rb = body.indexOf(']', lb);
+            if (rb < 0) break;
+            String[] parts = body.substring(lb + 1, rb).split(",");
+            if (parts.length >= 6) {
+                moduleGears.add(new ModuleGearEntry(
+                    Long.parseLong(parts[0].trim()),
+                    Long.parseLong(parts[1].trim()),
+                    Integer.parseInt(parts[2].trim()),
+                    Integer.parseInt(parts[3].trim()) != 0,
+                    Long.parseLong(parts[4].trim()),
+                    Long.parseLong(parts[5].trim())
+                ));
+            }
+            pos = rb + 1;
+        }
+    }
+
+    public synchronized Object[] levelUpModule(long moduleId, Integer toLevel) {
+        ModuleEntry m = moduleById.get(moduleId);
+        if (m == null) return null;
+        int target = toLevel != null ? Math.max(m.level + 1, toLevel) : (m.level + 1);
+        m.level = target;
+        persistState();
+        return new Object[] { 225, new Object[] { m.id, m.charId, m.moduleMasterId, m.tier, m.level } };
+    }
+
+    public synchronized Object[] tierUpModule(long moduleId) {
+        ModuleEntry m = moduleById.get(moduleId);
+        if (m == null) return null;
+        m.tier += 1;
+        persistState();
+        return new Object[] { 225, new Object[] { m.id, m.charId, m.moduleMasterId, m.tier, m.level } };
+    }
+
     public synchronized List<Object[]> rollModuleGears(long moduleId, long itemMasterId) {
+        return rollModuleGears(moduleId, itemMasterId, null);
+    }
+
+    public synchronized List<Object[]> rollModuleGears(long moduleId, long itemMasterId, Set<Long> lockIds) {
+        Map<Integer, ModuleGearEntry> existingByOrder = new HashMap<>();
+        for (ModuleGearEntry g : moduleGears) {
+            if (g.moduleId == moduleId) {
+                if (lockIds != null) {
+                    g.isLocked = lockIds.contains(g.id) || lockIds.contains((long) g.order);
+                }
+                existingByOrder.put(g.order, g);
+            }
+        }
+        List<PendingGearRoll> pending = new ArrayList<>(3);
         List<Object[]> res = new ArrayList<>(3);
-        res.add(new Object[] { 1, "ATK Boost", 1, 120.0f, 3 });
-        res.add(new Object[] { 2, "CRIT Rate", 2, 4.5f, 3 });
-        res.add(new Object[] { 3, "HP Boost", 3, 450.0f, 2 });
-        pendingModuleGears.put(moduleId, res);
+        for (int order = 1; order <= 3; order++) {
+            ModuleGearEntry existing = existingByOrder.get(order);
+            if (existing != null && existing.isLocked) {
+                Object[] desc = describeGearEffect(existing.effectMasterId, order);
+                pending.add(new PendingGearRoll(order, existing.effectMasterId, existing.itemMasterId, true));
+                res.add(desc);
+                continue;
+            }
+            long effId = moduleGearEffects.isEmpty()
+                ? order
+                : moduleGearEffects.get(gearRng.nextInt(moduleGearEffects.size())).effectId;
+            pending.add(new PendingGearRoll(order, effId, itemMasterId, false));
+            res.add(describeGearEffect(effId, order));
+        }
+        pendingGearRolls.put(moduleId, pending);
         return res;
     }
 
-    public synchronized List<Object[]> acceptModuleGears(long moduleId) {
-        List<Object[]> out = new ArrayList<>(3);
-        for (int order = 1; order <= 3; order++) {
-            out.add(new Object[] { 226, new Object[] { 300000L + (moduleId % 10000L) * 10L + order, moduleId, order, false, (long) order, 1L } });
+    private Object[] describeGearEffect(long effectMasterId, int order) {
+        ModuleGearEffect eff = moduleGearEffectById.get(effectMasterId);
+        if (eff != null) {
+            ModuleGearMaster master = moduleGearMasters.get(eff.gearMasterId);
+            String title = master != null ? master.title : ("Gear " + eff.gearMasterId);
+            int effType = master != null ? master.effectType : 1;
+            return new Object[] { order, title, effType, eff.effectValue, eff.rank };
         }
-        pendingModuleGears.remove(moduleId);
+        if (order == 1) return new Object[] { 1, "ATK Boost", 1, 120.0f, 3 };
+        if (order == 2) return new Object[] { 2, "CRIT Rate", 2, 4.5f, 3 };
+        return new Object[] { 3, "HP Boost", 3, 450.0f, 2 };
+    }
+
+    public synchronized List<Object[]> acceptModuleGears(long moduleId) {
+        List<PendingGearRoll> pending = pendingGearRolls.remove(moduleId);
+        if (pending == null || pending.isEmpty()) return Collections.emptyList();
+        long nextId = 300001L;
+        for (ModuleGearEntry g : moduleGears) {
+            if (g.id >= nextId) nextId = g.id + 1L;
+        }
+        List<Object[]> out = new ArrayList<>(pending.size());
+        for (PendingGearRoll roll : pending) {
+            ModuleGearEntry found = null;
+            for (ModuleGearEntry g : moduleGears) {
+                if (g.moduleId == moduleId && g.order == roll.order) { found = g; break; }
+            }
+            if (found != null) {
+                found.isLocked = roll.isLocked;
+                found.effectMasterId = roll.effectMasterId;
+                found.itemMasterId = roll.itemMasterId;
+            } else {
+                found = new ModuleGearEntry(nextId++, moduleId, roll.order, roll.isLocked, roll.effectMasterId, roll.itemMasterId);
+                moduleGears.add(found);
+            }
+            out.add(new Object[] { 226, new Object[] {
+                found.id, found.moduleId, found.order, found.isLocked, found.effectMasterId, found.itemMasterId
+            }});
+        }
+        persistState();
         return out;
     }
 

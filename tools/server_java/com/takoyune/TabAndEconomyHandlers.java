@@ -235,20 +235,42 @@ final class TabAndEconomyHandlers {
             return true;
         }
 
-        // ---- Progression: Module Gears, LevelReset, Party ----
+        // ---- Progression: Modules, LevelReset, Party ----
+        if ("POST".equals(method) && lower.startsWith("/api/modules/") && lower.endsWith("/level-up")) {
+            long moduleId = LocalServer.parseFirstLongInPath(lower);
+            String toLvStr = qp.get("tolevel");
+            Integer toLevel = toLvStr != null && !toLvStr.isEmpty() ? (int) parseLong(toLvStr, 1L) : null;
+            Object[] modRow = store.levelUpModule(moduleId, toLevel);
+            Object[] present = modRow != null ? new Object[] { modRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/modules/") && lower.endsWith("/tier-up")) {
+            long moduleId = LocalServer.parseFirstLongInPath(lower);
+            Object[] modRow = store.tierUpModule(moduleId);
+            Object[] present = modRow != null ? new Object[] { modRow } : new Object[0];
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
         if ("POST".equals(method) && "/api/modules/gears/customandlocksetting".equals(lower)) {
             long moduleId = 0L;
             long itemMasterId = 1L;
+            java.util.Set<Long> lockIds = new java.util.HashSet<>();
             try {
                 Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
                 if (dec instanceof List<?>) {
                     List<?> arr = (List<?>) dec;
                     moduleId = asLongObj(arr, 0, 0L);
                     itemMasterId = asLongObj(arr, 1, 1L);
+                    if (arr.size() > 2 && arr.get(2) instanceof List<?>) {
+                        for (Object o : (List<?>) arr.get(2)) {
+                            if (o instanceof Number) lockIds.add(((Number) o).longValue());
+                        }
+                    }
                 }
             } catch (Exception ignored) {
             }
-            LocalServer.sendMsgPackOk(out, store.rollModuleGears(moduleId, itemMasterId));
+            LocalServer.sendMsgPackOk(out, store.rollModuleGears(moduleId, itemMasterId, lockIds));
             return true;
         }
         if ("POST".equals(method) && lower.startsWith("/api/modules/") && lower.endsWith("/gears/custom")) {

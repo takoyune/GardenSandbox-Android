@@ -33,6 +33,10 @@
 - `1,115` scenes are bundled locally.
 - If a newer or rare episode isn't bundled yet, it is labeled **`[Missing]`** and shows a placeholder frame asking to help contribute the `.bin` file at `github.com/takoyune/GardenSandbox-Scenes`.
 
+### Tapping the `+` (Paid Gems) button dims or freezes the Home button
+- The `+` button calls the third-party EROLabs real-money payment/account-binding SDK (`CheckIsBound`), which fails on the local server and can leave the UI navigation stuck.
+- You already start with **`999,999` Gems** and **`99,999,999` Gold** — if you tap `+` by accident, force-close and reopen the app.
+
 ### Slow first load or missing Spine sprite
 - Full Addressables `.bundle` assets are fetched on first view (when online) and cached locally with `UnityFS` + `Content-Length` integrity checks.
 - If a download was interrupted, the corrupted partial file is rejected and re-fetched automatically next time.
