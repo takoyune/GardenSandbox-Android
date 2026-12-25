@@ -8,7 +8,7 @@
 [![Game Version](https://img.shields.io/badge/Client-1.0.81%20(v95)-blue)](#whats-inside-1081-private)
 [![Price](https://img.shields.io/badge/Price-100%25%20FREE-success)](#notice--takoyune)
 [![No Root](https://img.shields.io/badge/PC%20%2F%20Root%20%2F%20ADB-Not%20Required-informational)](#features)
-[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C107%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
+[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C115%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
 
 </div>
 
@@ -33,10 +33,10 @@ Runs **entirely on your Android phone** — no laptop, no Termux, no USB/ADB tun
 | **Base Client** | `1.0.81` (`versionCode 95`, `arm64-v8a`, target SDK 36) |
 | **Package Name** | `com.takoyune.muvluvgg.priv` (`MuvLuv GGX (Private)`) |
 | **Embedded Server** | Pure-Java HTTP/1.1 + MessagePack (`Lz4BlockArray`) on `127.0.0.1:5055` |
-| **Master Data** | `164,719` rows (`1797481324_1797537599` / `20261217`) |
+| **Master Data** | `165,736` rows (`1797924766_1798081200`) |
 | **Unlocked Characters** | `99` (Lv. 100, Max Rarity, Max Affection) |
-| **Unlocked Episodes** | `1,076` unlocked, **`1,107`** `.bin` scene scripts bundled offline |
-| **User Data Objects** | `6,127` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
+| **Unlocked Episodes** | `1,085` unlocked, **`1,115`** `.bin` scene scripts bundled offline |
+| **User Data Objects** | `6,134` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
 | **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`) |
 
@@ -49,7 +49,7 @@ flowchart LR
     A["NoticeActivity (Launch)"] -->|"Starts loopback server"| B["Embedded Server (127.0.0.1:5055)"]
     A -->|"Continue"| C["Unity Client (1.0.81)"]
     C <-->|"MessagePack + JSON"| B
-    B --> D["Bundled master_data.bin & 1,107 scenes"]
+    B --> D["Bundled master_data.bin & 1,115 scenes"]
     B --> E["On-Device Save (private_save.json)"]
     B --> F["Validated CDN Cache (UnityFS)"]
     F -.->|"First load only (optional)"| G["Asset CDN"]
@@ -67,7 +67,7 @@ flowchart LR
 | Standalone Boot & Login | Ready | No PC, Termux, or ADB tunnel needed |
 | Side-by-Side Install | Ready | Coexists with `com.erolabs.kms.muvluvgg` |
 | Characters & Party | Ready | `99` chars unlocked; all `26` party slots hydrated |
-| Episodes & Prologue | Ready | `1,107` bundled `.bin` scenes (raw + gzipped) |
+| Episodes & Prologue | Ready | `1,115` bundled `.bin` scenes (raw + gzipped) |
 | Group / Circle | Ready | `Local Brigade`, Circle Battle DTOs |
 | Gacha & Wishlist | Ready | Real pull counts + `GachaWish` persistence |
 | Exchange & Shop | Ready | `ExchangeThing` Tag 82/81 & `ShopProduct` persistence |
@@ -82,7 +82,7 @@ flowchart LR
 ## Installation
 
 1. Download the latest `MuvLuvGirlsGardenX_PrivateServer.apk` from **Releases**.
-2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_1.0.81.md](docs/RELEASE_NOTES_1.0.81.md).
+2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.2.md](docs/RELEASE_NOTES_v1.0.2.md).
 3. Install on an Android 7.0+ (`arm64-v8a`) device.
    - *Already have the official APK installed?* Keep it — this uses a separate package ID (`com.takoyune.muvluvgg.priv`) and separate save data.
    - *Play Protect or Xiaomi/HyperOS warning?* Allow installing from unknown sources (or tap **Install** on the USB prompt if installing via ADB).
@@ -107,7 +107,7 @@ No. It uses a separate package ID (`com.takoyune.muvluvgg.priv`), separate app s
 <details>
 <summary><b>An episode is blank or shows an offline notice. Why?</b></summary>
 
-`1,107` scenes are bundled offline. Any scene not yet preserved falls back cleanly to an offline placeholder frame. You can help fill in missing scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
+`1,115` scenes are bundled offline. Any scene not yet preserved falls back cleanly to an offline placeholder frame. You can help fill in missing scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
 </details>
 
 More fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
@@ -116,7 +116,8 @@ More fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
 
 ## Documentation
 
-- [Release Notes (1.0.81-private)](docs/RELEASE_NOTES_1.0.81.md)
+- [Release Notes (v1.0.2 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.2.md)
+- [Release Notes (v1.0.1 / Game 1.0.81)](docs/RELEASE_NOTES_1.0.81.md)
 - [Troubleshooting Guide](docs/TROUBLESHOOTING.md)
 - [API & Architecture Specification](docs/API_SPEC.md)
 - [Contributing (Android Scene Dumps & Bug Reports)](CONTRIBUTING.md)
