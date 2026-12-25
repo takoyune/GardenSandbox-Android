@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.0.3 — Game `1.0.81` (2026-12-25)
+
+### Added
+- **Character progression & LevelLink persistence** (PR #2 by `@zuubii`, fixes #1): persisted per-character level (cap `500`), rarity/limit break (cap `14`), affection, OS level, combat power, skill levels, actuator levels, and LevelLink state/slots in `private_save.json` with full delta responses.
+- **`[Available]` / `[Missing]` episode labeling & sorting:** indexed `SceneMaster` (Tag `13`), prefixed `EpisodeMaster` (Tag `8`), offset `Order` (`0` vs `100,000`), stamped `Memory.ReceivedAt` (Tag `38`), and added native `MsgPack.encodeLz4BlockArray` (`Ext 98`).
+- Updated missing-scene placeholder prompt to point contributors to `github.com/takoyune/GardenSandbox-Scenes`.
+
+### Changed
+- Removed all user-facing `"Offline"` wording across app dialogs, local circle/announcements, docs, and repo metadata.
+- Published `MuvLuvGirlsGardenX_1.0.81_PrivateServer_v1.0.3.apk` (`263,642,279` B, `zipalign -c 4`, `apksigner v2+v3`, verified live on-device).
+
+---
+
 ## v1.0.2 — Game `1.0.81` (2026-12-25)
 
 ### Changed
