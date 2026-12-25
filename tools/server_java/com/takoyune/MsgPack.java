@@ -75,6 +75,67 @@ public final class MsgPack {
         return out.toByteArray();
     }
 
+    /**
+     * Encodes a MessagePack value as an Lz4BlockArray (Ext 98) compatible with
+     * MessagePack-CSharp MessagePackCompression.Lz4BlockArray.
+     */
+    public static byte[] encodeLz4BlockArray(Object value) throws IOException {
+        byte[] raw = encode(value);
+        int chunkSize = 65536;
+        int numChunks = (raw.length + chunkSize - 1) / chunkSize;
+        if (numChunks == 0) numChunks = 1;
+
+        ByteArrayOutputStream sizesOut = new ByteArrayOutputStream(numChunks * 5);
+        List<byte[]> blocks = new ArrayList<>(numChunks);
+        for (int i = 0; i < numChunks; i++) {
+            int start = i * chunkSize;
+            int len = Math.min(chunkSize, raw.length - start);
+            encodeLong(sizesOut, len);
+            blocks.add(lz4CompressLiteralOnly(raw, start, len));
+        }
+
+        byte[] sizesBytes = sizesOut.toByteArray();
+        ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length + numChunks * 300);
+        writeArrayHeader(out, 1 + numChunks);
+        writeExtHeader(out, (byte) 98, sizesBytes.length);
+        out.write(sizesBytes);
+        for (byte[] blk : blocks) {
+            encodeValue(out, blk);
+        }
+        return out.toByteArray();
+    }
+
+    private static void writeExtHeader(OutputStream out, byte extType, int len) throws IOException {
+        if (len == 1) { out.write(0xD4); }
+        else if (len == 2) { out.write(0xD5); }
+        else if (len == 4) { out.write(0xD6); }
+        else if (len == 8) { out.write(0xD7); }
+        else if (len == 16) { out.write(0xD8); }
+        else if (len <= 0xFF) { out.write(0xC7); out.write(len); }
+        else if (len <= 0xFFFF) { out.write(0xC8); out.write((len >>> 8) & 0xFF); out.write(len & 0xFF); }
+        else { out.write(0xC9); writeIntBE(out, len); }
+        out.write(extType & 0xFF);
+    }
+
+    private static byte[] lz4CompressLiteralOnly(byte[] src, int offset, int len) {
+        int extra = len >= 15 ? ((len - 15) / 255) + 1 : 0;
+        byte[] dst = new byte[1 + extra + len];
+        int p = 0;
+        if (len < 15) {
+            dst[p++] = (byte) (len << 4);
+        } else {
+            dst[p++] = (byte) 0xF0;
+            int rem = len - 15;
+            while (rem >= 255) {
+                dst[p++] = (byte) 0xFF;
+                rem -= 255;
+            }
+            dst[p++] = (byte) rem;
+        }
+        System.arraycopy(src, offset, dst, p, len);
+        return dst;
+    }
+
     public static void encodeValue(OutputStream out, Object v) throws IOException {
         if (v == null) {
             out.write(0xC0);
@@ -352,7 +413,7 @@ public final class MsgPack {
                 byte extType = buf.get();
                 return readExt(buf, extType, len);
             }
-            case 0xCA: return (double) buf.getFloat();
+            case 0xCA: return buf.getFloat();
             case 0xCB: return buf.getDouble();
             case 0xCC: return (long) (buf.get() & 0xFF);
             case 0xCD: return (long) (buf.getShort() & 0xFFFF);

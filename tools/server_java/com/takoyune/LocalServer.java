@@ -40,6 +40,7 @@ public final class LocalServer {
     private static volatile LocalServer instance;
 
     private final byte[] masterDataBytes;
+    private volatile byte[] annotatedMasterBytes;
     private final AssetProvider assetProvider;
     private final SaveStore store;
     private final GameplayHandlers gameplay;
@@ -79,6 +80,11 @@ public final class LocalServer {
         this.gameplay = new GameplayHandlers(this.store);
         this.tabAndEconomy = new TabAndEconomyHandlers(this.store);
         loadScenesIndex();
+        try {
+            this.annotatedMasterBytes = this.store.buildAnnotatedMasterData(this.bundledSceneIds);
+        } catch (IOException e) {
+            this.annotatedMasterBytes = this.masterDataBytes;
+        }
 
         this.serverSocket = new ServerSocket();
         this.serverSocket.setReuseAddress(true);
@@ -265,8 +271,8 @@ public final class LocalServer {
 
         if ("GET".equals(method) && "/api/data/master".equals(lower)) {
             int localCount = bundledSceneIds.size();
-            String ver = "local_6_" + localCount;
-            long publishTs = BASE_PUBLISH_TS + localCount + 3L;
+            String ver = "local_7_" + localCount;
+            long publishTs = BASE_PUBLISH_TS + localCount + 7L;
             sendMsgPackOk(out, new Object[] { "local/master_data.bin", "", ver, publishTs });
             return;
         }
@@ -434,8 +440,9 @@ public final class LocalServer {
         }
         String lower = decoded.toLowerCase(Locale.ROOT);
         if ("production-private/local/master_data.bin".equals(lower)) {
-            String enc = isGzipped(masterDataBytes) ? "gzip" : null;
-            sendResponse(out, 200, "application/octet-stream", enc, masterDataBytes, isHead);
+            byte[] payload = annotatedMasterBytes != null ? annotatedMasterBytes : masterDataBytes;
+            String enc = isGzipped(payload) ? "gzip" : null;
+            sendResponse(out, 200, "application/octet-stream", enc, payload, isHead);
             return;
         }
 

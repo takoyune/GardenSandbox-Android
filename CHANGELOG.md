@@ -4,7 +4,7 @@
 
 ### Changed
 - Synced latest `master_data.bin` (`3,189,518` B, `1797924766_1798081200`, `165,736` rows; `1,085` unlocked episodes, `6,134` user data objects).
-- Updated bundled offline scenes from `1,107` to **`1,115` `.bin` files**:
+- Updated bundled local scenes from `1,107` to **`1,115` `.bin` files**:
   - **+8 new scenes:** `40009601`, `40009602`, `40012001`, `40012002`, `61083001`, `61083002`, `61083003`, `61083004`.
   - **`58` replaced scenes**, upgrading Main Story (`1028*`–`1032*`) and Event (`2022*`, `202305*`–`202308*`, `61077001`/`61077004`) scripts from tiny stubs to full scripts plus `15` refreshed `1025*`–`1027*` chapters.
 - Published `MuvLuvGirlsGardenX_1.0.81_PrivateServer_v1.0.2.apk` (`263,638,183` B, `zipalign -c 4`, `apksigner v2+v3`).
@@ -15,7 +15,7 @@
 
 ### Added
 - Upgraded base client target to **Muv-Luv Girls Garden X `1.0.81`** (`versionCode 95`, `targetSdkVersion 36`, `arm64-v8a`).
-- Refreshed bundled `master_data.bin` (`164,719` rows, `1797481324_1797537599` / `20261217`) and expanded offline bundled episode scripts from `1,035` to **`1,107` `.bin` scenes**.
+- Refreshed bundled `master_data.bin` (`164,719` rows, `1797481324_1797537599` / `20261217`) and expanded locally bundled episode scripts from `1,035` to **`1,107` `.bin` scenes**.
 - Added full Battle, Maze (Phases 1–4 with fixed `RouteSelectionOption` and relic selection), and MG Battle (Arena) local handlers.
 - Added Economy, Progression, and UI tab handlers: Gacha roll count & `GachaWish`, `ExchangeThing`, Shop, Items, Volunteers, Mining, Missions, Login Bonuses, Home background/soundtrack, Module Gear roll/accept, Character level reset, Party slot deltas, Rankings (`14`), Event War / Zartum War / Grand Prix, Announcements, Flashes, Friends, and BeforeBattle party.
 - Added SignalR `POST /realtime/negotiate` response handler.
@@ -39,7 +39,7 @@
 
 ### Added
 - Standalone in-app local private server (`127.0.0.1:5055`) with pure-Java MessagePack (`Lz4BlockArray` + `Timestamp`) codec and UnlockAll master-data hydration (`97` characters, `1,055` episodes, `3,176` user data objects).
-- Bundled `1,035` episode scene `.bin` scripts from `takoyune/GardenSandbox-Scenes` for offline story/prologue playback.
+- Bundled `1,035` episode scene `.bin` scripts from `takoyune/GardenSandbox-Scenes` for local story/prologue playback.
 - Automatic phone-side CDN cache for Addressables `.bundle` and `DirectAssets`.
 - Native startup notice dialog (**"Notice — TakoYune"**: *"This application is 100% FREE. If you paid for this APK, you got scammed! Made by TakoYune"*).
 - Side-by-side package ID (`com.takoyune.muvluvgg.priv`, label `MuvLuv GGX (Private)`) so it coexists with the official APK.
