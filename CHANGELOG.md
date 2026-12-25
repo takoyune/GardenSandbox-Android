@@ -1,0 +1,37 @@
+# Changelog
+
+## 1.0.81-private (2026-12-22)
+
+### Added
+- Upgraded base client target to **Muv-Luv Girls Garden X `1.0.81`** (`versionCode 95`, `targetSdkVersion 36`, `arm64-v8a`).
+- Refreshed bundled `master_data.bin` (`164,719` rows, `1797481324_1797537599` / `20261217`) and expanded offline bundled episode scripts from `1,035` to **`1,107` `.bin` scenes**.
+- Added full Battle, Maze (Phases 1–4 with fixed `RouteSelectionOption` and relic selection), and MG Battle (Arena) local handlers.
+- Added Economy, Progression, and UI tab handlers: Gacha roll count & `GachaWish`, `ExchangeThing`, Shop, Items, Volunteers, Mining, Missions, Login Bonuses, Home background/soundtrack, Module Gear roll/accept, Character level reset, Party slot deltas, Rankings (`14`), Event War / Zartum War / Grand Prix, Announcements, Flashes, Friends, and BeforeBattle party.
+- Added SignalR `POST /realtime/negotiate` response handler.
+- Added **24+ missing user data object tags** (`6,127` hydrated objects total, up from `3,176`), including all `26` party slots and all `UnlockFunctionTutorial` entries.
+- Added [CONTRIBUTING.md](CONTRIBUTING.md), [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md), [RELEASE_NOTES_1.0.81.md](docs/RELEASE_NOTES_1.0.81.md), and Android `.github/ISSUE_TEMPLATE/` forms.
+
+### Changed
+- Expanded local atomic save persistence to preserve `readEpisodes`, `sceneBranches`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, and `gachaWishes`.
+- Updated `assetsUrl` and master manifest version format for `1.0.81`.
+- Hardened embedded loopback server (`127.0.0.1:5055`): `Host` / `Origin` validation (`403` for non-local requests), `Transfer-Encoding: chunked` & `Expect: 100-continue`, `HEAD` handling, `UnityFS` + `Content-Length` CDN cache validation, URL-decoded path traversal checks, and bounded worker thread pool.
+- Polished startup `NoticeActivity`: dismisses dialog in `onDestroy()`, avoids leaking Activity context, and shows a Retry/Exit error dialog if local server startup fails.
+
+### Verified
+- Static & PC checks: `javac -Xlint:all` (`0` errors, `0` warnings), `TestMsgPack`, `TestSaveStore`, `TestLocalServer` (all endpoint, security, and traversal checks passed), `zipalign -c 4`, `apksigner verify -v` (v2 + v3).
+- Public repo boundary check: `0` private files leaked.
+- *Note:* Live on-device playthrough testing of `1.0.81` is tracked post-install.
+
+---
+
+## 1.0.77-private (2026-12-06)
+
+### Added
+- Standalone in-app local private server (`127.0.0.1:5055`) with pure-Java MessagePack (`Lz4BlockArray` + `Timestamp`) codec and UnlockAll master-data hydration (`97` characters, `1,055` episodes, `3,176` user data objects).
+- Bundled `1,035` episode scene `.bin` scripts from `takoyune/GardenSandbox-Scenes` for offline story/prologue playback.
+- Automatic phone-side CDN cache for Addressables `.bundle` and `DirectAssets`.
+- Native startup notice dialog (**"Notice — TakoYune"**: *"This application is 100% FREE. If you paid for this APK, you got scammed! Made by TakoYune"*).
+- Side-by-side package ID (`com.takoyune.muvluvgg.priv`, label `MuvLuv GGX (Private)`) so it coexists with the official APK.
+- Added `Circle` / `CircleBattle` DTO handlers for the **Group** tab.
+- Added [API_SPEC.md](docs/API_SPEC.md) documenting the Android `1.0.77` protocol, headers, `349` API routes, and `1.0.75` vs `1.0.77` diff.
+- Added Android episode scene contribution instructions (Shizuku + ZArchiver and ADB) to [README.md](README.md).

@@ -1,0 +1,37 @@
+# Troubleshooting (Android)
+
+## Installation Issues
+
+### `INSTALL_FAILED_USER_RESTRICTED` (Xiaomi / MIUI / HyperOS)
+- Unlock your phone screen while installing via ADB and tap **Install** on the USB prompt.
+- Ensure **Developer Options → Install via USB** is enabled.
+
+### Google Play Protect Warning
+- Because this APK is self-signed (`com.takoyune.muvluvgg.priv`) and not distributed on Google Play, Play Protect may show an "Unknown app" prompt. Confirm you downloaded it from the official GitHub Release and verify its SHA-256 checksum first.
+
+### Does installing this overwrite my official game?
+- No. The private APK uses package ID **`com.takoyune.muvluvgg.priv`** (`MuvLuv GGX (Private)`), separate from the official **`com.erolabs.kms.muvluvgg`**.
+
+---
+
+## Startup & Runtime Issues
+
+### App closes or shows "Local Server Error"
+- Tap **Retry** on the error dialog.
+- Make sure another local app or VPN/proxy isn't blocking loopback port **`127.0.0.1:5055`**.
+- Try clearing **only** `MuvLuv GGX (Private)` app cache (not data) or rebooting the phone.
+
+### `mono-io-layer-error (111)` / Connection Error
+- This happened in older builds that depended on an external PC server via `adb reverse`.
+- Make sure you are on the **standalone** APK (`1.0.81-private` or `1.0.77-private`), and tap **Continue** on the **Notice — TakoYune** screen so the embedded server starts before Unity launches.
+
+### Blank white screen on an Episode / Story
+- `1,107` scenes are bundled offline in `1.0.81-private`.
+- If a newer or rare episode isn't bundled yet, it should show an offline placeholder frame ("Tap Skip to continue"). Please report the episode title/ID using the bug report template!
+
+### Slow first load or missing Spine sprite
+- Full Addressables `.bundle` assets are fetched on first view (when online) and cached locally with `UnityFS` + `Content-Length` integrity checks.
+- If a download was interrupted, the corrupted partial file is rejected and re-fetched automatically next time.
+
+### Can't see `Android/data/com.erolabs.kms.muvluvgg/` in File Manager
+- Android 11+ restricts access to `Android/data/`. Use **Shizuku + ZArchiver** or **ADB** — see [CONTRIBUTING.md](../CONTRIBUTING.md).
