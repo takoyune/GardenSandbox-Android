@@ -516,7 +516,7 @@ final class TabAndEconomyHandlers {
         if ("GET".equals(method) && "/api/announcements/articles".equals(lower)) {
             MsgPack.DateTimeOffsetUtc now = MsgPack.DateTimeOffsetUtc.now();
             MsgPack.DateTimeOffsetUtc prev = new MsgPack.DateTimeOffsetUtc(now.epochSeconds - 86400L, 0);
-            Object[] art = new Object[] { 1L, 1, 1, false, "", "Offline Private Server", new Object[0], prev, now, 1 };
+            Object[] art = new Object[] { 1L, 1, 1, false, "", "Local Private Server", new Object[0], prev, now, 1 };
             LocalServer.sendMsgPackOk(out, new Object[] { art });
             return true;
         }
