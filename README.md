@@ -149,6 +149,22 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 
 ---
 
+## Contributors & Special Thanks
+
+Huge thank you to everyone helping improve **GardenSandbox-Android**!
+
+<div align="center">
+
+| Contributor | Contribution |
+|---|---|
+| <a href="https://github.com/zuubii"><img src="https://github.com/zuubii.png" width="64" height="64" alt="@zuubii" /><br /><b>@zuubii</b></a> | Diagnosed & fixed character progression persistence (level past `100`, limit break, skill/OS/present, actuator, and LevelLink) — [Issue #1](https://github.com/takoyune/GardenSandbox-Android/issues/1) · [PR #2](https://github.com/takoyune/GardenSandbox-Android/pull/2) |
+
+</div>
+
+*Want your name here?* Submit a PR, report a detailed bug, or help contribute missing `.bin` scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
+
+---
+
 ## Related Projects
 
 - [GardenSandbox](https://github.com/takoyune/GardenSandbox) — Local PC sandbox server & redirect plugin for *Muv-Luv Girls Garden X*.
