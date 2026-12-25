@@ -253,6 +253,11 @@ public final class SaveStore {
     public final List<ModuleGearEntry> moduleGears = new ArrayList<>();
     private final Map<Long, List<PendingGearRoll>> pendingGearRolls = new HashMap<>();
     private final Map<Long, int[]> savedModuleProgress = new HashMap<>(); // moduleId -> [tier, level]
+    // Module caps from master data: tag 219 rows are per-module tier stats
+    // (tier 1..10), tag 221 rows are level-up costs grouped by tier with
+    // levels 1..(5*tier+5). Fallbacks match those tables when absent.
+    private int moduleMaxTier = 10;
+    private final Map<Integer, Integer> moduleLevelCapByTier = new HashMap<>();
     private final java.util.Random gearRng = new java.util.Random();
     public final Map<Long, Long> sceneBranchSelections = new TreeMap<>(); // branchMasterId -> selectionId
     public final Map<Long, long[]> gachaWishes = new HashMap<>();
@@ -506,6 +511,19 @@ public final class SaveStore {
                     if (v > 0) {
                         if (moduleMasterIds.size() < 9) moduleMasterIds.add(v);
                         modulesByType.computeIfAbsent(modType, k -> new ArrayList<>()).add(v);
+                    }
+                    break;
+                }
+                case 219: { // ModuleTierMaster: [id, moduleMasterId, tier, stats...]
+                    int tier = (int) asLong(row, 2, 0L);
+                    if (tier > moduleMaxTier) moduleMaxTier = tier;
+                    break;
+                }
+                case 221: { // ModuleLevelUpCostMaster: [id, tier, level, costs...]
+                    int tier = (int) asLong(row, 1, 0L);
+                    int level = (int) asLong(row, 2, 0L);
+                    if (tier > 0 && level > 0) {
+                        moduleLevelCapByTier.merge(tier, level, Math::max);
                     }
                     break;
                 }
@@ -1196,8 +1214,8 @@ public final class SaveStore {
             for (Long modMasterId : typeMods) {
                 long id = nextModId++;
                 int[] saved = savedModuleProgress.get(id);
-                int tier = saved != null ? Math.max(1, saved[0]) : 1;
-                int level = saved != null ? Math.max(1, saved[1]) : 1;
+                int tier = saved != null ? clampModuleTier(saved[0]) : 1;
+                int level = saved != null ? clampModuleLevel(tier, saved[1]) : 1;
                 ModuleEntry m = new ModuleEntry(id, ch.id, modMasterId, tier, level);
                 modules.add(m);
                 moduleById.put(id, m);
@@ -1249,10 +1267,29 @@ public final class SaveStore {
         }
     }
 
+    private int clampModuleTier(int tier) {
+        return Math.max(1, Math.min(tier, moduleMaxTier));
+    }
+
+    private int moduleLevelCap(int tier) {
+        Integer cap = moduleLevelCapByTier.get(clampModuleTier(tier));
+        // Fallback matches tag 221: tier 1 -> Lv10, each tier +5, tier 10 -> Lv55.
+        return cap != null ? cap : (5 * clampModuleTier(tier) + 5);
+    }
+
+    private int clampModuleLevel(int tier, int level) {
+        return Math.max(1, Math.min(level, moduleLevelCap(tier)));
+    }
+
     public synchronized Object[] levelUpModule(long moduleId, Integer toLevel) {
         ModuleEntry m = moduleById.get(moduleId);
         if (m == null) return null;
-        int target = toLevel != null ? Math.max(m.level + 1, toLevel) : (m.level + 1);
+        // Absolute target like character level-up: a retried request with the
+        // same toLevel is a no-op instead of levelling twice, and the target
+        // is clamped to the master-data cap for the current tier.
+        int target = toLevel != null
+            ? Math.max(m.level, clampModuleLevel(m.tier, toLevel))
+            : clampModuleLevel(m.tier, m.level + 1);
         m.level = target;
         persistState();
         return new Object[] { 225, new Object[] { m.id, m.charId, m.moduleMasterId, m.tier, m.level } };
@@ -1261,7 +1298,7 @@ public final class SaveStore {
     public synchronized Object[] tierUpModule(long moduleId) {
         ModuleEntry m = moduleById.get(moduleId);
         if (m == null) return null;
-        m.tier += 1;
+        m.tier = clampModuleTier(m.tier + 1);
         persistState();
         return new Object[] { 225, new Object[] { m.id, m.charId, m.moduleMasterId, m.tier, m.level } };
     }
@@ -1271,6 +1308,7 @@ public final class SaveStore {
     }
 
     public synchronized List<Object[]> rollModuleGears(long moduleId, long itemMasterId, Set<Long> lockIds) {
+        if (!moduleById.containsKey(moduleId)) return Collections.emptyList();
         Map<Integer, ModuleGearEntry> existingByOrder = new HashMap<>();
         for (ModuleGearEntry g : moduleGears) {
             if (g.moduleId == moduleId) {
@@ -1314,6 +1352,10 @@ public final class SaveStore {
     }
 
     public synchronized List<Object[]> acceptModuleGears(long moduleId) {
+        if (!moduleById.containsKey(moduleId)) {
+            pendingGearRolls.remove(moduleId);
+            return Collections.emptyList();
+        }
         List<PendingGearRoll> pending = pendingGearRolls.remove(moduleId);
         if (pending == null || pending.isEmpty()) return Collections.emptyList();
         long nextId = 300001L;
