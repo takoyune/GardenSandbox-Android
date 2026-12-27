@@ -38,7 +38,7 @@ Runs the **private game server entirely on your Android phone** — no laptop, n
 | **Embedded Server** | Pure-Java HTTP/1.1 + MessagePack (`Lz4BlockArray`) on `127.0.0.1:5055` |
 | **Master Data** | `165,736` rows (`1797924766_1798081200`) |
 | **Unlocked Characters** | `99` (Lv. 100, Max Rarity, Max Affection) |
-| **Unlocked Episodes** | `1,085` unlocked, **`1,157`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED_v1.0.4.md), `[Available]` / `[Missing]` labels) |
+| **Unlocked Episodes** | `1,085` unlocked, **`1,157`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED.md), `[Available]` / `[Missing]` labels) |
 | **User Data Objects** | `6,134` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
 | **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `locations`, `partyChars`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`, `charProgress`, `skillLevels`, `actuatorLevels`, `levelLink`, `moduleProgress`, `moduleGears`, `manualEpisodeProgress`) |
@@ -70,7 +70,7 @@ flowchart LR
 | Standalone Boot & Login | Needs Internet | Embedded API runs on `127.0.0.1:5055`; EROLabs SDK checks endpoint on launch |
 | Side-by-Side Install | Ready | Coexists with `com.erolabs.kms.muvluvgg` |
 | Characters & Party | Ready | `99` chars unlocked; all `26` party slots hydrated |
-| Episodes & Prologue | Ready | `1,157` bundled `.bin` scenes (raw + gzipped) — see [SCENES_ADDED_v1.0.4.md](docs/SCENES_ADDED_v1.0.4.md) |
+| Episodes & Prologue | Ready | `1,157` bundled `.bin` scenes (raw + gzipped) — see [SCENES_ADDED.md](docs/SCENES_ADDED.md) |
 | Group / Circle | Ready | `Local Brigade`, Circle Battle DTOs |
 | Gacha & Wishlist | Ready | Real pull counts + `GachaWish` persistence |
 | Exchange & Shop | Ready | `ExchangeThing` Tag 82/81 & `ShopProduct` persistence |
@@ -87,7 +87,7 @@ flowchart LR
 ## Installation
 
 1. Download the latest `MuvLuvGirlsGardenX_PrivateServer.apk` from **Releases**.
-2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.4.md](docs/RELEASE_NOTES_v1.0.4.md).
+2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.3.md](docs/RELEASE_NOTES_v1.0.3.md).
 3. Install on an Android 7.0+ (`arm64-v8a`) device.
    - *Already have the official APK installed?* Keep it — this uses a separate package ID (`com.takoyune.muvluvgg.priv`) and separate save data.
    - *Play Protect or Xiaomi/HyperOS warning?* Allow installing from unknown sources (or tap **Install** on the USB prompt if installing via ADB).
@@ -145,7 +145,7 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 
 ## Documentation
 
-- [Added & Updated Scenes (`1,115` → `1,157`)](docs/SCENES_ADDED_v1.0.4.md)
+- [Added & Updated Scenes (`1,115` → `1,157`)](docs/SCENES_ADDED.md)
 - [Release Notes (v1.0.3 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.3.md)
 - [Release Notes (v1.0.2 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.2.md)
 - [Release Notes (v1.0.1 / Game 1.0.81)](docs/RELEASE_NOTES_1.0.81.md)

@@ -3,7 +3,7 @@
 ## v1.0.4 — Game `1.0.81` (2026-12-27)
 
 ### Added
-- **Bundled `.bin` scene sync (`1,115` → `1,157`):** added `42` new scenes (`38` Character Stories `40*` and `4` Memory Card Stories `50*`) and updated `10` existing scripts (cue frame fixes, official sprite IDs, and revised EN localization). Full list in [docs/SCENES_ADDED_v1.0.4.md](docs/SCENES_ADDED_v1.0.4.md).
+- **Bundled `.bin` scene sync (`1,115` → `1,157`):** added `42` new scenes (`38` Character Stories `40*` and `4` Memory Card Stories `50*`) and updated `10` existing scripts (cue frame fixes, official sprite IDs, and revised EN localization). Full list in [docs/SCENES_ADDED.md](docs/SCENES_ADDED.md).
 - **Main Quest battles** (`MasterBattleCatalog.java`, `BattleSimulator.java`, `GameplayHandlers.java`), ported from [GardenSandbox](https://github.com/takoyune/GardenSandbox) `v1.2.0`:
   - Uses real `master_data.bin` enemies, stats, and `MecanimScale` values on a deterministic turn-based engine that matches the `1.0.81` `IBattleEngineEvent[]` wire format (`PawnMasterView[19]`, `PawnSpawnMasterView[4]`, `PawnView[11]`, 2×3 formation grid).
   - Selects chapter and mode `BFA/*` battlefield backdrops automatically.
