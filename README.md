@@ -8,7 +8,7 @@
 [![Game Version](https://img.shields.io/badge/Client-1.0.81%20(v95)-blue)](#whats-inside-1081-private)
 [![Price](https://img.shields.io/badge/Price-100%25%20FREE-success)](#notice--takoyune)
 [![Local Server](https://img.shields.io/badge/Local%20Server-127.0.0.1%3A5055-informational)](#features)
-[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C115%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
+[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C157%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
 
 </div>
 
@@ -25,7 +25,7 @@
 Runs the **private game server entirely on your Android phone** — no laptop, no Termux, no USB/ADB tunnel, and no root required. Install it **right next to** the official EROLabs APK and switch between them anytime.
 
 > [!NOTE]
-> **Internet is still needed at startup** (and the first time you load new characters/assets): the bundled EROLabs SDK runs a remote endpoint check on launch, and full `.bundle` / Spine assets cache on-device as you view them. Your game API, `master_data.bin`, unlocked roster, saves, and all `1,115` story `.bin` scripts run locally on `127.0.0.1:5055`.
+> **Internet is still needed at startup** (and the first time you load new characters/assets): the bundled EROLabs SDK runs a remote endpoint check on launch, and full `.bundle` / Spine assets cache on-device as you view them. Your game API, `master_data.bin`, unlocked roster, saves, and all `1,157` story `.bin` scripts run locally on `127.0.0.1:5055`.
 
 ---
 
@@ -38,7 +38,7 @@ Runs the **private game server entirely on your Android phone** — no laptop, n
 | **Embedded Server** | Pure-Java HTTP/1.1 + MessagePack (`Lz4BlockArray`) on `127.0.0.1:5055` |
 | **Master Data** | `165,736` rows (`1797924766_1798081200`) |
 | **Unlocked Characters** | `99` (Lv. 100, Max Rarity, Max Affection) |
-| **Unlocked Episodes** | `1,085` unlocked, **`1,115`** `.bin` scene scripts bundled locally (`[Available]` / `[Missing]` labels) |
+| **Unlocked Episodes** | `1,085` unlocked, **`1,157`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED_v1.0.4.md), `[Available]` / `[Missing]` labels) |
 | **User Data Objects** | `6,134` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
 | **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `locations`, `partyChars`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`, `charProgress`, `skillLevels`, `actuatorLevels`, `levelLink`, `moduleProgress`, `moduleGears`, `manualEpisodeProgress`) |
@@ -52,7 +52,7 @@ flowchart LR
     A["NoticeActivity (Launch)"] -->|"Starts loopback server"| B["Embedded Server (127.0.0.1:5055)"]
     A -->|"Continue"| C["Unity Client (1.0.81)"]
     C <-->|"MessagePack + JSON"| B
-    B --> D["Bundled master_data.bin & 1,115 scenes"]
+    B --> D["Bundled master_data.bin & 1,157 scenes"]
     B --> E["On-Device Save (private_save.json)"]
     B --> F["Validated CDN Cache (UnityFS)"]
     F -.->|"First load only (optional)"| G["Asset CDN"]
@@ -70,7 +70,7 @@ flowchart LR
 | Standalone Boot & Login | Needs Internet | Embedded API runs on `127.0.0.1:5055`; EROLabs SDK checks endpoint on launch |
 | Side-by-Side Install | Ready | Coexists with `com.erolabs.kms.muvluvgg` |
 | Characters & Party | Ready | `99` chars unlocked; all `26` party slots hydrated |
-| Episodes & Prologue | Ready | `1,115` bundled `.bin` scenes (raw + gzipped) |
+| Episodes & Prologue | Ready | `1,157` bundled `.bin` scenes (raw + gzipped) — see [SCENES_ADDED_v1.0.4.md](docs/SCENES_ADDED_v1.0.4.md) |
 | Group / Circle | Ready | `Local Brigade`, Circle Battle DTOs |
 | Gacha & Wishlist | Ready | Real pull counts + `GachaWish` persistence |
 | Exchange & Shop | Ready | `ExchangeThing` Tag 82/81 & `ShopProduct` persistence |
@@ -87,7 +87,7 @@ flowchart LR
 ## Installation
 
 1. Download the latest `MuvLuvGirlsGardenX_PrivateServer.apk` from **Releases**.
-2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.3.md](docs/RELEASE_NOTES_v1.0.3.md).
+2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.4.md](docs/RELEASE_NOTES_v1.0.4.md).
 3. Install on an Android 7.0+ (`arm64-v8a`) device.
    - *Already have the official APK installed?* Keep it — this uses a separate package ID (`com.takoyune.muvluvgg.priv`) and separate save data.
    - *Play Protect or Xiaomi/HyperOS warning?* Allow installing from unknown sources (or tap **Install** on the USB prompt if installing via ADB).
@@ -104,7 +104,7 @@ Two reasons:
 1. The bundled **EROLabs SDK** runs a remote endpoint resolution check during launch (`Cannot resolve destination host` if Wi-Fi and mobile data are both off).
 2. Full Spine/Addressables `.bundle` assets are downloaded on first view and automatically cached on-device with `UnityFS` integrity verification.
 
-The game API server, `master_data.bin`, unlocked roster, saves, and all `1,115` bundled story `.bin` scripts run locally on `127.0.0.1:5055`.
+The game API server, `master_data.bin`, unlocked roster, saves, and all `1,157` bundled story `.bin` scripts run locally on `127.0.0.1:5055`.
 </details>
 
 <details>
@@ -116,7 +116,7 @@ No. It uses a separate package ID (`com.takoyune.muvluvgg.priv`), separate app s
 <details>
 <summary><b>An episode shows [Missing] or a missing-scene notice. Why?</b></summary>
 
-`1,115` scenes are bundled locally. Any scene not yet preserved is marked `[Missing]` and falls back cleanly to a placeholder frame pointing to `GardenSandbox-Scenes`. You can help fill in missing scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
+`1,157` scenes are bundled locally. Any scene not yet preserved is marked `[Missing]` and falls back cleanly to a placeholder frame pointing to `GardenSandbox-Scenes`. You can help fill in missing scenes — see [CONTRIBUTING.md](CONTRIBUTING.md)!
 </details>
 
 More fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
@@ -145,6 +145,7 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 
 ## Documentation
 
+- [Added & Updated Scenes (`1,115` → `1,157`)](docs/SCENES_ADDED_v1.0.4.md)
 - [Release Notes (v1.0.3 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.3.md)
 - [Release Notes (v1.0.2 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.2.md)
 - [Release Notes (v1.0.1 / Game 1.0.81)](docs/RELEASE_NOTES_1.0.81.md)
