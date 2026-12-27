@@ -8,7 +8,7 @@ import java.util.Random;
 
 /**
  * Pure, deterministic turn-based combat engine emitting MLGG IBattleEngineEvent arrays
- * matching the live 1.0.81 wire format. Ported from Project 6 BattleSimulator.cs.
+ * matching the live 1.0.81 wire format. Ported from GardenSandbox (PC) BattleSimulator.cs.
  */
 public final class BattleSimulator {
 

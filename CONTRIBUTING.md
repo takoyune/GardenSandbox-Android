@@ -58,4 +58,4 @@ When filing a [Bug Report](.github/ISSUE_TEMPLATE/bug_report.md), please include
 The embedded Java server (`tools/server_java/`) is open-source:
 1. Follow the **Embedded Server Source** instructions in [README.md](README.md).
 2. Run `TestMsgPack`, `TestSaveStore`, and `TestLocalServer` (and `javac -Xlint:all`) before opening a PR.
-3. Never commit `tools/build_private_apk.py`, `.apk`, `.jks`, `.dex`, `.bin`, `.bundle`, `04-artifacts/`, or `private_save.json`.
+3. Never commit build/patcher scripts, `.apk`, `.jks`, `.dex`, `.bin`, `.bundle`, `local/`, `build/`, or `private_save.json`.

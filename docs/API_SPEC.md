@@ -166,7 +166,7 @@ All `349` `/api/...` paths extracted from `global-metadata.dat` (`apk_api_paths.
 
 ## 7. Windows PrivateServer Windows Client Comparison (`1.0.75` vs `1.0.77`)
 
-| Aspect | Windows PrivateServer (Windows `1.0.75`) | Project 8 (Android APK `1.0.77`) |
+| Aspect | Windows PrivateServer (Windows `1.0.75`) | GardenSandbox-Android (Android APK `1.0.77`) |
 |---|---|---|
 | **Unity / IL2CPP** | `6000.0.59f2` / Metadata v31 | `6000.0.59f2` / Metadata v31 (**Identical**) |
 | **Wire Format** | MessagePack `Lz4BlockArray` + 5-object `ApiResponse<T>` | MessagePack `Lz4BlockArray` + 5-object `ApiResponse<T>` (**Identical**) |

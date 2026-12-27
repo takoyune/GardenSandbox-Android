@@ -129,16 +129,16 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 
 ### Compile & Test the Java Server
 - **JDK 17** (`javac`, `java`)
-- Supply your own `master_data.bin` and scenes folder inside `04-artifacts/` (gitignored):
+- Supply your own `master_data.bin` and scenes folder inside a gitignored `local/` directory:
   ```powershell
-  javac -encoding UTF-8 -Xlint:all -d 04-artifacts/test_java/classes tools/server_java/com/takoyune/*.java tools/server_java/Test*.java
-  java -cp 04-artifacts/test_java/classes TestMsgPack 04-artifacts/master_data.bin
-  java -cp 04-artifacts/test_java/classes TestSaveStore 04-artifacts/master_data.bin
-  java -cp 04-artifacts/test_java/classes TestCharacterProgression 04-artifacts/master_data.bin
-  java -cp 04-artifacts/test_java/classes TestModuleCap 04-artifacts/master_data.bin
-  java -cp 04-artifacts/test_java/classes TestResetEpisodeProgress 04-artifacts/master_data.bin
-  java -cp 04-artifacts/test_java/classes TestBattleSimulator 04-artifacts/master_data.bin
-  java -cp 04-artifacts/test_java/classes TestLocalServer 04-artifacts/master_data.bin
+  javac -encoding UTF-8 -Xlint:all -d build/test_classes tools/server_java/com/takoyune/*.java tools/server_java/Test*.java
+  java -cp build/test_classes TestMsgPack local/master_data.bin
+  java -cp build/test_classes TestSaveStore local/master_data.bin
+  java -cp build/test_classes TestCharacterProgression local/master_data.bin
+  java -cp build/test_classes TestModuleCap local/master_data.bin
+  java -cp build/test_classes TestResetEpisodeProgress local/master_data.bin
+  java -cp build/test_classes TestBattleSimulator local/master_data.bin
+  java -cp build/test_classes TestLocalServer local/master_data.bin local/scenes
   ```
 
 ---

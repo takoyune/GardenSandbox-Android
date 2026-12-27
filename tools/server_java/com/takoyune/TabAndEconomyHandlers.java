@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * Economy, Gacha, Exchange, Progression, Rankings, Event War, Grand Prix,
  * Profile, Friends, Announcements, and Realtime SignalR negotiate handlers
- * ported from Project 6 EconomyAndActivityEndpoints.cs, ProgressionEndpoints.cs,
+ * ported from GardenSandbox (PC) EconomyAndActivityEndpoints.cs, ProgressionEndpoints.cs,
  * UiTabEndpoints.cs, TabDtoFactory.cs, EventTabDtoFactory.cs, and RealtimeEndpoints.cs.
  */
 final class TabAndEconomyHandlers {

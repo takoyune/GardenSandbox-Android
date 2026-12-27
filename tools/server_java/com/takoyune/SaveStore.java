@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /**
  * Thread-safe in-memory + disk-persisted profile & UnlockAll master-data hydration
- * ported from Project 6 SaveStore.cs & UnlockAllBuilder.cs.
+ * ported from GardenSandbox (PC) SaveStore.cs & UnlockAllBuilder.cs.
  */
 public final class SaveStore {
 

@@ -6,7 +6,7 @@ import java.util.List;
 
 public class TestSaveStore {
     public static void main(String[] args) throws Exception {
-        SaveStore store = new SaveStore(new FileInputStream(args[0]), new File("04-artifacts/test_java/test_save.json"));
+        SaveStore store = new SaveStore(new FileInputStream(args[0]), new File("build/test_java/test_save.json"));
         List<Object[]> objs = store.getUserDataObjects();
         byte[] encoded = MsgPack.encodeEnvelope(objs);
         System.out.println("SaveStore OK! chars=" + store.characters.size()

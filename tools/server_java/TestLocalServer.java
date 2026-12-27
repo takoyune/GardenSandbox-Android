@@ -33,14 +33,15 @@ public class TestLocalServer {
     }
 
     public static void main(String[] args) throws Exception {
+        final String scenesDir = args.length > 1 ? args[1] : "local/scenes";
         LocalServer srv = new LocalServer(
             relPath -> {
                 if ("master_data.bin".equals(relPath)) return new FileInputStream(args[0]);
-                if ("scenes_index.txt".equals(relPath)) return new FileInputStream("04-artifacts/episode_scenes_1215/scenes_index.txt");
-                File alt = new File("04-artifacts/episode_scenes_1215", relPath.replace("scenes/", ""));
+                if ("scenes_index.txt".equals(relPath)) return new FileInputStream(new File(scenesDir, "scenes_index.txt"));
+                File alt = new File(scenesDir, relPath.replace("scenes/", ""));
                 return new FileInputStream(alt);
             },
-            new File("04-artifacts/test_java"),
+            new File("build/test_java"),
             0 // ephemeral port
         );
         String base = "http://127.0.0.1:" + srv.getPort();

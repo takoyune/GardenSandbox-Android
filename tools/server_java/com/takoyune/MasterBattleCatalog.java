@@ -9,7 +9,7 @@ import java.util.Map;
  * Indexes Mtag 53 (CharacterMaster), 71 (QuestMaster), 73 (LocationNodeMaster),
  * 77 (EnemyMaster), and 79 (EnemyPartyMaster) from master_data.bin so local battles
  * use real enemies, stats, and Main Quest Location.MaxSequence progression.
- * Ported from Project 6 MasterBattleCatalog.cs.
+ * Ported from GardenSandbox (PC) MasterBattleCatalog.cs.
  */
 public final class MasterBattleCatalog {
 

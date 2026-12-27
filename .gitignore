@@ -19,7 +19,8 @@
 
 # Private artifacts, APK builder, binaries, & local state
 tools/build_private_apk.py
-04-artifacts/
+local/
+build/
 cdn_cache/
 private_save.json
 .env

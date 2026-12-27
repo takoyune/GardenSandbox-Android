@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * Battle, Maze (Phases 1/2/3/4), and MG Battle (Arena) HTTP handlers
- * ported from Project 6 BattleMazeAndArenaEndpoints.cs.
+ * ported from GardenSandbox (PC) BattleMazeAndArenaEndpoints.cs.
  */
 final class GameplayHandlers {
 
