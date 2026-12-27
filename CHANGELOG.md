@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.4 — Game `1.0.81` (2026-12-27)
 
 ### Added
 - **Main Quest battles** (`MasterBattleCatalog.java`, `BattleSimulator.java`, `GameplayHandlers.java`), ported from [GardenSandbox](https://github.com/takoyune/GardenSandbox) `v1.2.0`:
