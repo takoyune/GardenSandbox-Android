@@ -41,7 +41,7 @@ Runs the **private game server entirely on your Android phone** — no laptop, n
 | **Unlocked Episodes** | `1,085` unlocked, **`1,115`** `.bin` scene scripts bundled locally (`[Available]` / `[Missing]` labels) |
 | **User Data Objects** | `6,134` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
-| **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`) |
+| **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `locations`, `partyChars`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`, `charProgress`, `skillLevels`, `actuatorLevels`, `levelLink`, `moduleProgress`, `moduleGears`, `manualEpisodeProgress`) |
 
 ---
 
@@ -74,7 +74,9 @@ flowchart LR
 | Group / Circle | Ready | `Local Brigade`, Circle Battle DTOs |
 | Gacha & Wishlist | Ready | Real pull counts + `GachaWish` persistence |
 | Exchange & Shop | Ready | `ExchangeThing` Tag 82/81 & `ShopProduct` persistence |
-| Maze / Battle / Arena | Ready | Phase 1–4 Maze state machine, relic picks, local battles |
+| Main Quest Battles | Ready | Local deterministic combat with `master_data.bin` enemies, `BFA/*` backdrops, saved party slots, and `Location.MaxSequence` progress (`Tag 75`) |
+| Quest / Story Reset & Clear | Ready | Startup **Quest / Story** menu: Reset All (Main Quest + Episodes), Reset Episodes Only, or Clear All (Unlock-All) |
+| Maze / Arena | Ready | Phase 1–4 Maze state machine, relic picks, local Arena battles |
 | Rankings / Event War / Grand Prix | Local Stub | Populated local DTOs so tabs open cleanly |
 | Module Gears & Level Reset | Ready | Local roll/accept deltas (`Tag 226`) & reset (`Tag 40`) |
 | SignalR Realtime | Negotiate OK | Returns valid negotiate response (no live multiplayer) |
@@ -129,9 +131,13 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 - **JDK 17** (`javac`, `java`)
 - Supply your own `master_data.bin` and scenes folder inside `04-artifacts/` (gitignored):
   ```powershell
-  javac -encoding UTF-8 -d 04-artifacts/test_java/classes tools/server_java/com/takoyune/*.java tools/server_java/Test*.java
+  javac -encoding UTF-8 -Xlint:all -d 04-artifacts/test_java/classes tools/server_java/com/takoyune/*.java tools/server_java/Test*.java
   java -cp 04-artifacts/test_java/classes TestMsgPack 04-artifacts/master_data.bin
   java -cp 04-artifacts/test_java/classes TestSaveStore 04-artifacts/master_data.bin
+  java -cp 04-artifacts/test_java/classes TestCharacterProgression 04-artifacts/master_data.bin
+  java -cp 04-artifacts/test_java/classes TestModuleCap 04-artifacts/master_data.bin
+  java -cp 04-artifacts/test_java/classes TestResetEpisodeProgress 04-artifacts/master_data.bin
+  java -cp 04-artifacts/test_java/classes TestBattleSimulator 04-artifacts/master_data.bin
   java -cp 04-artifacts/test_java/classes TestLocalServer 04-artifacts/master_data.bin
   ```
 
@@ -157,7 +163,7 @@ Huge thank you to everyone helping improve **GardenSandbox-Android**!
 
 | Contributor | Contribution |
 |---|---|
-| <a href="https://github.com/zuubii"><img src="https://github.com/zuubii.png" width="64" height="64" alt="@zuubii" /><br /><b>@zuubii</b></a> | Diagnosed & fixed character progression persistence (level past `100`, limit break, skill/OS/present, actuator, and LevelLink) — [Issue #1](https://github.com/takoyune/GardenSandbox-Android/issues/1) · [PR #2](https://github.com/takoyune/GardenSandbox-Android/pull/2) |
+| <a href="https://github.com/zuubii"><img src="https://github.com/zuubii.png" width="64" height="64" alt="@zuubii" /><br /><b>@zuubii</b></a> | Fixed character progression & LevelLink persistence ([PR #2](https://github.com/takoyune/GardenSandbox-Android/pull/2)), optional manual episode tracking ([PR #6](https://github.com/takoyune/GardenSandbox-Android/pull/6)), and master-data module cap & gear validation ([PR #7](https://github.com/takoyune/GardenSandbox-Android/pull/7)) |
 
 </div>
 

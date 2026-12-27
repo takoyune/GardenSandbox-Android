@@ -36,13 +36,28 @@ final class GameplayHandlers {
 
     boolean tryHandle(String method, String lower, String query, byte[] reqBody, OutputStream out) throws IOException {
         // ---- Battle start variants ----
+        if ("POST".equals(method) && "/api/battle/start".equals(lower)) {
+            long partyId = 0L;
+            long questId = 0L;
+            try {
+                Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
+                if (dec instanceof List<?>) {
+                    List<?> arr = (List<?>) dec;
+                    if (arr.size() > 0 && arr.get(0) instanceof Number) partyId = ((Number) arr.get(0)).longValue();
+                    if (arr.size() > 1 && arr.get(1) instanceof Number) questId = ((Number) arr.get(1)).longValue();
+                }
+            } catch (Exception ignored) {
+            }
+            BattleOutcome outcome = executeOfflineBattle(false, partyId, questId);
+            LocalServer.sendMsgPackOk(out, outcome.result, outcome.present, new Object[0]);
+            return true;
+        }
         if ("POST".equals(method) && (
-            "/api/battle/start".equals(lower)
-            || "/api/battle/start-composite-tactic".equals(lower)
+            "/api/battle/start-composite-tactic".equals(lower)
             || "/api/battle/start-total-war".equals(lower)
             || "/api/battle/start-debug".equals(lower)
             || "/api/battle/start-debug-json".equals(lower))) {
-            LocalServer.sendMsgPackOk(out, executeOfflineBattle(false));
+            LocalServer.sendMsgPackOk(out, executeOfflineBattle(false, 0L, 0L).result);
             return true;
         }
 
@@ -129,7 +144,7 @@ final class GameplayHandlers {
             return true;
         }
         if ("POST".equals(method) && "/api/mg-battle/start".equals(lower)) {
-            LocalServer.sendMsgPackOk(out, executeOfflineBattle(true));
+            LocalServer.sendMsgPackOk(out, executeOfflineBattle(true, 0L, 0L).result);
             return true;
         }
         if ("POST".equals(method) && ("/api/mg-battle/receive-rank-up-rewards".equals(lower)
@@ -226,18 +241,123 @@ final class GameplayHandlers {
         }
     }
 
-    private Object[] executeOfflineBattle(boolean includeMgResult) {
-        synchronized (store) {
-            store.addMoney(2500L);
+    private static final class BattleOutcome {
+        final Object[] result;
+        final Object[] present;
+
+        BattleOutcome(Object[] result, Object[] present) {
+            this.result = result;
+            this.present = present;
         }
-        Object[] events = new Object[] { new Object[] { 8, new Object[] { 120, 1 } } };
-        Object[] rewards = new Object[] {
-            LocalServer.receivedThing(5, 0L, 2500),
-            LocalServer.receivedThing(7, 0L, 100)
-        };
-        Object[] battleResult = new Object[] { true, rewards };
+    }
+
+    private static final String[] STORY_FIELD_ROTATION = new String[] {
+        "Maze", "TrainingGround", "CityDowntown", "Harbor", "Mountain",
+        "CityDowntown_Cloudysky", "LOC_UnderGround", "MassDriver_Inside",
+        "MassDriver_Top", "Harbor_Night", "Mountain_Night", "Iwafune",
+        "Serenosia_General", "Mountain_Snow"
+    };
+
+    private BattleOutcome executeOfflineBattle(boolean includeMgResult, long partyId, long questId) {
+        List<MasterBattleCatalog.BattleUnitSpec> allies = buildAllySpecs(partyId);
+        MasterBattleCatalog.BattleStageSpec stage = questId > 0 ? store.getBattleStage(questId) : null;
+        List<MasterBattleCatalog.BattleUnitSpec> enemies = stage != null ? stage.enemies : defaultFallbackEnemies();
+        int seed = questId > 0 ? (int) (questId ^ (partyId << 16)) : 1337;
+        String bgm = stage != null ? stage.bgmAssetId : "15";
+        String fieldConfigJson = resolveBattlefieldConfigJson(stage, includeMgResult);
+
+        BattleSimulator.BattleSimulationResult sim = BattleSimulator.simulate(
+            allies, enemies, seed, 30, bgm, fieldConfigJson
+        );
+
+        Object[] rewards = new Object[0];
+        Object[] present = new Object[0];
+        if (sim.isWin) {
+            Object[] locEntry = null;
+            synchronized (store) {
+                store.addMoney(2500L);
+                if (stage != null && stage.locationMasterId > 0 && stage.sequence > 0) {
+                    locEntry = store.advanceLocationSequence(stage.locationMasterId, stage.sequence);
+                }
+            }
+            if (locEntry != null) {
+                present = new Object[] { locEntry };
+            }
+            rewards = new Object[] {
+                LocalServer.receivedThing(5, 0L, 2500),
+                LocalServer.receivedThing(7, 0L, 100)
+            };
+        }
+
+        Object[] battleResult = new Object[] { sim.isWin, rewards };
         Object mgResult = includeMgResult ? new Object[] { 1000, 1000, 500, 1500, 4000 } : null;
-        return new Object[] { events, battleResult, null, true, null, mgResult, null };
+        Object[] result = new Object[] { sim.events, battleResult, null, true, null, mgResult, null };
+        return new BattleOutcome(result, present);
+    }
+
+    private List<MasterBattleCatalog.BattleUnitSpec> buildAllySpecs(long partyId) {
+        List<SaveStore.CharEntry> partyChars;
+        synchronized (store) {
+            partyChars = store.getPartyCharacters(partyId);
+        }
+        List<MasterBattleCatalog.BattleUnitSpec> specs = new ArrayList<>(partyChars.size());
+        for (int i = 0; i < partyChars.size(); i++) {
+            SaveStore.CharEntry c = partyChars.get(i);
+            MasterBattleCatalog.CharStatRow row = store.getCharacterBattleStats(c.masterId);
+            int level = Math.max(1, store.getCharacterLevel(c.id));
+            double ratio = Math.max(0.0, Math.min(1.0, (level - 1) / 199.0));
+            long hp = row == null ? Math.max(5000L, level * 60L) : Math.round(row.minHp + (row.maxHp - row.minHp) * ratio);
+            long atk = row == null ? Math.max(1000L, level * 30L) : Math.round(row.minAtk + (row.maxAtk - row.minAtk) * ratio);
+            long def = row == null ? Math.max(500L, level * 15L) : Math.round(row.minDef + (row.maxDef - row.minDef) * ratio);
+            long spd = row == null ? 500L : Math.round(row.minSpd + (row.maxSpd - row.minSpd) * ratio);
+            String assetId = row != null ? row.assetId : String.valueOf(c.masterId);
+            String cardTitle = row != null ? row.cardTitle : String.valueOf(c.masterId);
+            String baseName = store.getCharacterBaseName(c.baseId, cardTitle);
+            int attr = row != null ? row.attribute : 1;
+            float crit = row != null ? row.critRate : 0.15f;
+            specs.add(new MasterBattleCatalog.BattleUnitSpec(
+                c.masterId, c.id, cardTitle, baseName, assetId, assetId,
+                1, i + 1, level, c.rarity, attr, 1, Math.max(1000, store.getCharacterCombatPower(c.id)),
+                Math.max(100L, hp), Math.max(10L, atk), Math.max(0L, def), Math.max(1L, spd),
+                crit, null, 1
+            ));
+        }
+        return specs;
+    }
+
+    private static String resolveBattlefieldConfigJson(MasterBattleCatalog.BattleStageSpec stage, boolean includeMgResult) {
+        if (includeMgResult) {
+            return "{\"FieldAssetId\":\"Coliseum\",\"FieldVisualEffectsAssetIds\":[\"BattleDust\"]}";
+        }
+        if (stage == null) {
+            return "{\"FieldAssetId\":\"Simulation_General\",\"FieldVisualEffectsAssetIds\":[\"BattleDust\"]}";
+        }
+        String field;
+        long loc = stage.locationMasterId;
+        if (loc == 11001L) field = "Simulation_General";
+        else if (loc == 11002L) field = "Simulation_Aggressive";
+        else if (loc == 11003L) field = "Simulation_Cute";
+        else if (loc == 11004L) field = "Simulation_Smart";
+        else if (loc == 11005L) field = "Simulation";
+        else if (loc == 10001L || loc == 10002L) {
+            field = stage.chapterMasterId == 100001L
+                ? "Maze"
+                : STORY_FIELD_ROTATION[(int) (Math.abs(stage.chapterMasterId) % STORY_FIELD_ROTATION.length)];
+        } else {
+            field = "Simulation_General";
+        }
+        String vfx = field.startsWith("Maze") ? "[\"BattleSmoke\",\"BattleDust\"]" : "[\"BattleDust\"]";
+        return "{\"FieldAssetId\":\"" + field + "\",\"FieldVisualEffectsAssetIds\":" + vfx + "}";
+    }
+
+    private static List<MasterBattleCatalog.BattleUnitSpec> defaultFallbackEnemies() {
+        List<MasterBattleCatalog.BattleUnitSpec> list = new ArrayList<>(1);
+        list.add(new MasterBattleCatalog.BattleUnitSpec(
+            112130152L, 112130152L, "Zakkera", "Zakkera", "e112103", "e112103",
+            2, 1, 1, 1, 3, 2, 2548, 400L, 300L, 250L, 228L, 0.12f,
+            "{\"MecanimScale\":1.28}", 2
+        ));
+        return list;
     }
 
     private Object[] buildMazeState(MazeSession ms) {

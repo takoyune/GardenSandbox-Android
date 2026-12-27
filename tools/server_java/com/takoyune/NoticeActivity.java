@@ -61,7 +61,116 @@ public class NoticeActivity extends Activity {
             )
             .setCancelable(false)
             .setPositiveButton("Continue", (dialog, which) -> awaitServerAndLaunch())
+            .setNeutralButton("Quest / Story", (dialog, which) -> showQuestToolsMenu())
             .show();
+    }
+
+    private void showQuestToolsMenu() {
+        final String[] options = new String[] {
+            "Reset All (Main Quest + Episodes)",
+            "Reset Episodes Only (Keep Stages)",
+            "Clear All Quests & Episodes (Unlock-All)"
+        };
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Quest / Story Progress")
+            .setItems(options, (dialog, which) -> {
+                if (which == 0) confirmResetAll();
+                else if (which == 1) confirmResetEpisodesOnly();
+                else confirmClearAll();
+            })
+            .setNegativeButton("Back", (dialog, which) -> showNoticeDialog())
+            .setCancelable(false)
+            .show();
+    }
+
+    private void confirmResetAll() {
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Reset All Quests & Episodes?")
+            .setMessage(
+                "Reset Main Quest (Normal & Hard) back to stage 0 AND mark every episode unread?\n\n" +
+                "Characters, LevelLink, modules, and shop progress stay untouched."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Reset All", (d, w) -> runProgressAction(0))
+            .setNegativeButton("Cancel", (d, w) -> showNoticeDialog())
+            .show();
+    }
+
+    private void confirmResetEpisodesOnly() {
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Reset Episode Progress?")
+            .setMessage(
+                "Mark every episode as unread while keeping all Main Quest stages unlocked?\n\n" +
+                "Only episode read marks and scene branches are reset."
+            )
+            .setCancelable(false)
+            .setPositiveButton("Reset", (d, w) -> runProgressAction(1))
+            .setNegativeButton("Cancel", (d, w) -> showNoticeDialog())
+            .show();
+    }
+
+    private void confirmClearAll() {
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Clear All Quests & Episodes?")
+            .setMessage(
+                "Restore Unlock-All mode: mark every episode read and clear all Main Quest stages?"
+            )
+            .setCancelable(false)
+            .setPositiveButton("Clear All", (d, w) -> runProgressAction(2))
+            .setNegativeButton("Cancel", (d, w) -> showNoticeDialog())
+            .show();
+    }
+
+    private void runProgressAction(final int action) {
+        final CountDownLatch latch = serverReady;
+        new Thread(() -> {
+            try {
+                latch.await();
+            } catch (InterruptedException ignored) {
+            }
+            boolean ok = false;
+            String summary = "";
+            if (serverError == null) {
+                if (action == 0) ok = LocalServer.resetAllQuestsAndEpisodes();
+                else if (action == 1) ok = LocalServer.resetEpisodeProgress();
+                else ok = LocalServer.clearAllQuestsAndEpisodes();
+                summary = LocalServer.getMainQuestStatusSummary();
+            }
+            final boolean succeeded = ok;
+            final String statusLine = summary;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!succeeded) {
+                    showErrorDialog(serverError != null ? serverError.getMessage()
+                        : "Local server is not ready yet.");
+                    return;
+                }
+                String title;
+                String msg;
+                if (action == 0) {
+                    title = "All Progress Reset";
+                    msg = "Main Quest and episodes have been reset.\n" + statusLine;
+                } else if (action == 1) {
+                    title = "Episodes Reset";
+                    msg = "Episode read marks have been reset. Stages stay unlocked.\n" + statusLine;
+                } else {
+                    title = "All Quests Cleared";
+                    msg = "Unlock-All restored! All quests and episodes are cleared.\n" + statusLine;
+                }
+                dismissActiveDialog();
+                activeDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(title)
+                    .setMessage(msg)
+                    .setCancelable(false)
+                    .setPositiveButton("Continue", (d, w) -> awaitServerAndLaunch())
+                    .setNeutralButton("Back", (d, w) -> showNoticeDialog())
+                    .show();
+            });
+        }, "TakoYune-QuestProgress").start();
     }
 
     private void awaitServerAndLaunch() {

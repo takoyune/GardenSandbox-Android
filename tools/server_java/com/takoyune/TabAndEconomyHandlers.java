@@ -420,6 +420,12 @@ final class TabAndEconomyHandlers {
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
         }
+        if ("POST".equals(method) && lower.matches("^/api/party/\\d+$")) {
+            long partyId = LocalServer.parseFirstLongInPath(lower);
+            List<Object[]> present = handlePartySlots(partyId, reqBody, true, true);
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
+            return true;
+        }
         if ("POST".equals(method) && lower.startsWith("/api/party/") && lower.endsWith("/characters")) {
             long partyId = LocalServer.parseFirstLongInPath(lower);
             List<Object[]> present = handlePartySlots(partyId, reqBody, true, false);
@@ -674,9 +680,9 @@ final class TabAndEconomyHandlers {
         List<Object[]> chars = new ArrayList<>();
         List<Object[]> mems = new ArrayList<>();
         synchronized (store) {
-            int cn = Math.min(5, store.characters.size());
-            for (int i = 0; i < cn; i++) {
-                chars.add(new Object[] { partyId, 1L, store.characters.get(i).id, null, i + 1 });
+            List<SaveStore.CharEntry> partyChars = store.getPartyCharacters(partyId);
+            for (int i = 0; i < partyChars.size(); i++) {
+                chars.add(new Object[] { partyId, 1L, partyChars.get(i).id, null, i + 1 });
             }
             int mn = Math.min(2, store.memoryIds.size());
             for (int i = 0; i < mn; i++) {
@@ -699,6 +705,7 @@ final class TabAndEconomyHandlers {
                     long partyId = asLongObj(ep, 0, 100001L);
                     collectSlotUpdates(partyId, (List<?>) ep.get(1), true, true, present);
                 }
+                store.persistPartyChanges();
             }
         } catch (Exception ignored) {
         }
@@ -709,17 +716,32 @@ final class TabAndEconomyHandlers {
         List<Object[]> present = new ArrayList<>();
         try {
             Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
-            if (dec instanceof List<?> && !((List<?>) dec).isEmpty() && ((List<?>) dec).get(0) instanceof List<?>) {
-                collectSlotUpdates(partyId, (List<?>) ((List<?>) dec).get(0), includeChars, includeMems, present);
+            if (dec instanceof List<?>) {
+                List<?> slots = unwrapPartySlots((List<?>) dec);
+                collectSlotUpdates(partyId, slots, includeChars, includeMems, present);
+                if (includeChars && !slots.isEmpty()) store.persistPartyChanges();
             }
         } catch (Exception ignored) {
         }
         return present;
     }
 
+    private static List<?> unwrapPartySlots(List<?> body) {
+        if (body.isEmpty()) return Collections.emptyList();
+        Object firstObj = body.get(0);
+        if (!(firstObj instanceof List<?>)) return body;
+        List<?> first = (List<?>) firstObj;
+        if (first.isEmpty()) return Collections.emptyList();
+        return (first.get(0) instanceof List<?>) ? first : body;
+    }
+
     private void collectSlotUpdates(long partyId, List<?> slots, boolean incChars, boolean incMems, List<Object[]> present) {
-        long pcSeq = 300001L + (partyId % 1000L) * 10L;
-        long pmSeq = 400001L + (partyId % 1000L) * 10L;
+        long pcBase = (partyId >= 100001L && partyId < 100027L)
+            ? 200001L + (partyId - 100001L) * 6L
+            : 300001L + (partyId % 1000L) * 10L;
+        long pmBase = (partyId >= 100001L && partyId < 100027L)
+            ? 300001L + (partyId - 100001L) * 6L
+            : 400001L + (partyId % 1000L) * 10L;
         for (Object sObj : slots) {
             if (!(sObj instanceof List<?>)) continue;
             List<?> s = (List<?>) sObj;
@@ -727,12 +749,15 @@ final class TabAndEconomyHandlers {
             Object charId = s.get(0);
             Object memId = s.get(1);
             int pos = asInt(s, 2, 1);
+            if (pos <= 0) continue;
             Object trialId = s.size() > 3 ? s.get(3) : null;
             if (incChars) {
-                present.add(new Object[] { 69, new Object[] { pcSeq + pos, partyId, pos, null, charId, trialId } });
+                long cId = charId instanceof Number ? ((Number) charId).longValue() : 0L;
+                store.setPartyCharacterSlot(partyId, pos, cId);
+                present.add(new Object[] { 69, new Object[] { pcBase + (pos - 1), partyId, pos, null, charId, trialId } });
             }
             if (incMems) {
-                present.add(new Object[] { 70, new Object[] { pmSeq + pos, partyId, pos, memId } });
+                present.add(new Object[] { 70, new Object[] { pmBase + (pos - 1), partyId, pos, memId } });
             }
         }
     }

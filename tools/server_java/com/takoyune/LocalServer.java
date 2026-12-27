@@ -61,6 +61,33 @@ public final class LocalServer {
         instance = new LocalServer(assetProvider, filesDir, PORT);
     }
 
+    /** PR #6: clears only episode read marks + scene branches; leaves Tag 75 unlocked. */
+    public static synchronized boolean resetEpisodeProgress() {
+        if (instance == null || instance.store == null) return false;
+        instance.store.resetEpisodeProgress();
+        return true;
+    }
+
+    /** Resets both episode read marks/branches and Main Quest Normal/Hard stages to 0. */
+    public static synchronized boolean resetAllQuestsAndEpisodes() {
+        if (instance == null || instance.store == null) return false;
+        instance.store.resetAllQuestsAndEpisodes();
+        return true;
+    }
+
+    /** Re-enables Unlock-All: marks every episode read and clears all Main Quest/Location stages. */
+    public static synchronized boolean clearAllQuestsAndEpisodes() {
+        if (instance == null || instance.store == null) return false;
+        instance.store.clearAllQuestsAndEpisodes();
+        return true;
+    }
+
+    public static synchronized String getMainQuestStatusSummary() {
+        if (instance == null || instance.store == null) return "";
+        int[] p = instance.store.getMainQuestProgress();
+        return "Normal: " + p[0] + "/" + p[1] + " | Hard: " + p[2] + "/" + p[3];
+    }
+
     public interface AssetProvider {
         InputStream open(String relPath) throws IOException;
     }
@@ -306,19 +333,25 @@ public final class LocalServer {
         }
 
         if ("POST".equals(method) && "/api/episodes/read".equals(lower)) {
+            Object[] present = new Object[0];
             try {
                 byte[] body = MsgPack.gunzipIfNeeded(reqBody);
                 Object decoded = MsgPack.decode(body);
                 if (decoded instanceof List<?> && ((List<?>) decoded).size() >= 2) {
                     List<?> arr = (List<?>) decoded;
+                    boolean isSequenceUpdate = arr.get(0) instanceof Boolean && (Boolean) arr.get(0);
                     long epId = arr.get(1) instanceof Number ? ((Number) arr.get(1)).longValue() : 0L;
                     long locId = (arr.size() >= 3 && arr.get(2) instanceof Number)
                         ? ((Number) arr.get(2)).longValue() : 0L;
                     store.markEpisodeRead(epId, locId);
+                    if (isSequenceUpdate) {
+                        Object[] locEntry = store.advanceLocationForEpisode(epId, locId);
+                        if (locEntry != null) present = new Object[] { locEntry };
+                    }
                 }
             } catch (Exception ignored) {
             }
-            sendMsgPackOk(out, new Object[] { true });
+            sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return;
         }
 

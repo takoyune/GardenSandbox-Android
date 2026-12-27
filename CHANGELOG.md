@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Main Quest battles** (`MasterBattleCatalog.java`, `BattleSimulator.java`, `GameplayHandlers.java`), ported from [GardenSandbox](https://github.com/takoyune/GardenSandbox) `v1.2.0`:
+  - Uses real `master_data.bin` enemies, stats, and `MecanimScale` values on a deterministic turn-based engine that matches the `1.0.81` `IBattleEngineEvent[]` wire format (`PawnMasterView[19]`, `PawnSpawnMasterView[4]`, `PawnView[11]`, 2×3 formation grid).
+  - Selects chapter and mode `BFA/*` battlefield backdrops automatically.
+  - Advances Main Quest `Location.MaxSequence` (`Tag 75`) on battle wins and on story node completion (`POST /api/episodes/read` with `isSequenceUpdate`).
+- **Quest / Story startup menu** (`NoticeActivity.java`, `SaveStore.java`, `LocalServer.java`), combining PR #6 with Main Quest controls:
+  - **Reset All (Main Quest + Episodes):** sets Normal (`10001`) and Hard (`10002`) back to stage `0`, clears `readEpisodes` and `sceneBranches`, and turns on `manualEpisodeProgress`.
+  - **Reset Episodes Only (Keep Stages):** PR #6 behavior from `@zuubii` — clears read marks and scene branches while leaving `Location` (`Tag 75`) unlocked.
+  - **Clear All Quests & Episodes (Unlock-All):** turns `manualEpisodeProgress` off, marks every episode read, and restores all Main Quest stages to max.
+- **Party saving & Tag `69` persistence** (`TabAndEconomyHandlers.java`, `SaveStore.java`): added `POST /api/party/{partyId}`, `unwrapPartySlots` for both wrapped and direct slot payloads, aligned Tag `69`/`70` IDs with hydrated `200001`/`300001` sequences, saved `"partyChars"` in `private_save.json`, and updated `GET /api/party/beforeBattle` to return the saved team.
+- **Tests:** added `TestBattleSimulator.java` and `TestResetEpisodeProgress.java`.
+
+### Fixed
+- **Skill and OS level-up routing** (`TabAndEconomyHandlers.java`): moved `/api/character/skills/.../levelup` and `/api/character/.../operatingsystem/levelup` above character level-up and tightened the character route to `^/api/character/\d+/levelup$`.
+- **Module level/tier caps and gear validation** (PR #7 by `@zuubii`, fixes #4): clamped module upgrades to master-data Tag `219`/`221` caps, made `levelUpModule` idempotent, and rejected unknown module IDs on gear roll/accept.
+- **LevelLink remove deserialization** (`TabAndEconomyHandlers.java`): emitted `DeletedDataObject[]` tuples (`["LevelLinkSlot", id]`, `["LevelLinkSyncLevel", id]`) instead of full Tag `62` rows.
+- **Module hydration & gear persistence** (`SaveStore.java`): hydrated Tag `225` modules and Tag `222`/`223`/`226` gears, and persisted `moduleProgress` and `moduleGears`.
+
+---
+
 ## v1.0.3 — Game `1.0.81` (2026-12-25)
 
 ### Added

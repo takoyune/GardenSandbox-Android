@@ -253,13 +253,16 @@ public final class SaveStore {
     public final List<ModuleGearEntry> moduleGears = new ArrayList<>();
     private final Map<Long, List<PendingGearRoll>> pendingGearRolls = new HashMap<>();
     private final Map<Long, int[]> savedModuleProgress = new HashMap<>(); // moduleId -> [tier, level]
-    // Module caps from master data: tag 219 rows are per-module tier stats
-    // (tier 1..10), tag 221 rows are level-up costs grouped by tier with
-    // levels 1..(5*tier+5). Fallbacks match those tables when absent.
     private int moduleMaxTier = 10;
     private final Map<Integer, Integer> moduleLevelCapByTier = new HashMap<>();
     private final java.util.Random gearRng = new java.util.Random();
     public final Map<Long, Long> sceneBranchSelections = new TreeMap<>(); // branchMasterId -> selectionId
+    // false (default / old saves) = unlock-all: every episode counts as read.
+    // true = player reset episode progress; only episodes they read are marked.
+    public boolean manualEpisodeProgress = false;
+    private MasterBattleCatalog battleCatalog = MasterBattleCatalog.fromRows(Collections.emptyList());
+    public final Map<Long, Map<Integer, Long>> partyCharacters = new HashMap<>(); // partyId -> (pos -> charId)
+    private final Map<Long, Integer> savedLocationSeqs = new TreeMap<>(); // locId -> MaxSequence override
     public final Map<Long, long[]> gachaWishes = new HashMap<>();
     public final Map<Long, Integer> exchangeCounts = new HashMap<>();
     public final Map<Long, Integer> shopBoughtCounts = new HashMap<>();
@@ -288,6 +291,7 @@ public final class SaveStore {
         this.masterVersion = String.valueOf(pkg.get(1));
 
         parseMasterRows(rows);
+        this.battleCatalog = MasterBattleCatalog.fromRows(rows);
         loadPersistedState();
         populateModules();
         if (!levelLinkSlotsLoaded) {
@@ -569,6 +573,12 @@ public final class SaveStore {
                 }
                 return;
             }
+            manualEpisodeProgress = text.contains("\"manualEpisodeProgress\":true");
+            if (manualEpisodeProgress) {
+                // Master parsing marked everything read (unlock-all); in manual
+                // mode only the persisted read set counts.
+                readEpisodeIds.clear();
+            }
             parseLongListSection(text, "readEpisodes", readEpisodeIds);
             parseLongMapSection(text, "sceneBranches", sceneBranchSelections);
             parseIntMapSection(text, "exchangeCounts", exchangeCounts);
@@ -581,6 +591,17 @@ public final class SaveStore {
             parseLevelLinkSection(text);
             parseModuleProgressSection(text);
             parseModuleGearsSection(text);
+            parseLongMapSection(text, "locations", new HashMap<Long, Long>() {
+                @Override public Long put(Long k, Long v) {
+                    if (k != null && v != null) {
+                        int seq = Math.max(0, v.intValue());
+                        savedLocationSeqs.put(k, seq);
+                        locationMaxSeq.put(k, seq);
+                    }
+                    return null;
+                }
+            });
+            parsePartyCharactersSection(text);
         } catch (Exception ignored) {
         }
     }
@@ -716,6 +737,154 @@ public final class SaveStore {
         persistState();
     }
 
+    /**
+     * Opt-in reset of episode progress only: clears read flags (tag 7) and
+     * scene branch selections, then switches to manual episode progress so
+     * episodes are not auto-marked read again on restart. Locations (tag 75)
+     * stay unlocked and character/LevelLink/module/shop progress is untouched.
+     * Idempotent.
+     */
+    public synchronized void resetEpisodeProgress() {
+        manualEpisodeProgress = true;
+        readEpisodeIds.clear();
+        sceneBranchSelections.clear();
+        persistState();
+    }
+
+    /** Resets Main Quest Normal (10001) and Hard (10002) MaxSequence to 0. */
+    public synchronized void resetMainQuestProgress() {
+        setMainQuestSequences(0, 0);
+    }
+
+    /** Resets both episode read flags/branches and Main Quest Normal/Hard progress to 0. */
+    public synchronized void resetAllQuestsAndEpisodes() {
+        manualEpisodeProgress = true;
+        readEpisodeIds.clear();
+        sceneBranchSelections.clear();
+        savedLocationSeqs.put(10001L, 0);
+        savedLocationSeqs.put(10002L, 0);
+        locationMaxSeq.put(10001L, 0);
+        locationMaxSeq.put(10002L, 0);
+        persistState();
+    }
+
+    /** Re-enables Unlock-All: marks every episode read and clears all Main Quest/Location stages. */
+    public synchronized void clearAllQuestsAndEpisodes() {
+        manualEpisodeProgress = false;
+        readEpisodeIds.addAll(episodeIds);
+        for (Map.Entry<Long, Integer> e : battleCatalog.getMaxSequences().entrySet()) {
+            long locId = e.getKey();
+            int maxSeq = Math.max(1, e.getValue());
+            locationMaxSeq.put(locId, maxSeq);
+            savedLocationSeqs.remove(locId);
+        }
+        persistState();
+    }
+
+    public synchronized void setMainQuestSequences(Integer normalSeq, Integer hardSeq) {
+        if (normalSeq != null) {
+            int clamped = Math.max(0, normalSeq);
+            savedLocationSeqs.put(10001L, clamped);
+            locationMaxSeq.put(10001L, clamped);
+        }
+        if (hardSeq != null) {
+            int clamped = Math.max(0, hardSeq);
+            savedLocationSeqs.put(10002L, clamped);
+            locationMaxSeq.put(10002L, clamped);
+        }
+        persistState();
+    }
+
+    public synchronized int[] getMainQuestProgress() {
+        int normalSeq = locationMaxSeq.containsKey(10001L) ? locationMaxSeq.get(10001L) : 0;
+        int hardSeq = locationMaxSeq.containsKey(10002L) ? locationMaxSeq.get(10002L) : 0;
+        int normalMax = Math.max(battleCatalog.getMaxSequence(10001L), normalSeq);
+        int hardMax = Math.max(battleCatalog.getMaxSequence(10002L), hardSeq);
+        return new int[] { normalSeq, normalMax, hardSeq, hardMax };
+    }
+
+    public MasterBattleCatalog.BattleStageSpec getBattleStage(long questId) {
+        return battleCatalog.getStage(questId);
+    }
+
+    public MasterBattleCatalog.CharStatRow getCharacterBattleStats(long charMasterId) {
+        return battleCatalog.getCharacterStats(charMasterId);
+    }
+
+    public String getCharacterBaseName(long baseId, String fallback) {
+        return battleCatalog.getBaseCharName(baseId, fallback);
+    }
+
+    public synchronized Object[] advanceLocationSequence(long locationId, int sequence) {
+        if (locationId <= 0 || sequence <= 0) return null;
+        int cur = locationMaxSeq.containsKey(locationId) ? locationMaxSeq.get(locationId) : 0;
+        int nextSeq = Math.max(cur, sequence);
+        locationMaxSeq.put(locationId, nextSeq);
+        savedLocationSeqs.put(locationId, nextSeq);
+        persistState();
+        return new Object[] { 75, new Object[] { locationId, locationId, nextSeq, nextSeq, MsgPack.DateTimeOffsetUtc.now(), 0 } };
+    }
+
+    public synchronized Object[] advanceLocationForEpisode(long episodeId, long locationId) {
+        MasterBattleCatalog.LocationNode node = battleCatalog.getLocationNodeForEpisode(episodeId, locationId);
+        if (node == null) return null;
+        return advanceLocationSequence(node.locationMasterId, node.sequence);
+    }
+
+    public synchronized void setPartyCharacterSlot(long partyId, int pos, long charId) {
+        if (partyId <= 0 || pos <= 0) return;
+        Map<Integer, Long> slots = partyCharacters.computeIfAbsent(partyId, k -> new TreeMap<>());
+        if (charId <= 0) slots.remove(pos);
+        else slots.put(pos, charId);
+    }
+
+    public synchronized void persistPartyChanges() {
+        persistState();
+    }
+
+    private void parsePartyCharactersSection(String json) {
+        String body = extractBracketContent(json, "partyChars", '{', '}');
+        if (body == null || body.isEmpty()) return;
+        int pos = 0;
+        while (pos < body.length()) {
+            int q1 = body.indexOf('"', pos);
+            if (q1 < 0) break;
+            int q2 = body.indexOf('"', q1 + 1);
+            int lb = body.indexOf('[', q2);
+            int rb = body.indexOf(']', lb);
+            if (q2 < 0 || lb < 0 || rb < 0) break;
+            long partyId = Long.parseLong(body.substring(q1 + 1, q2));
+            Map<Integer, Long> slots = new TreeMap<>();
+            String[] parts = body.substring(lb + 1, rb).split(",");
+            for (int i = 0; i < parts.length; i++) {
+                String tok = parts[i].trim();
+                if (!tok.isEmpty()) {
+                    long cid = Long.parseLong(tok);
+                    if (cid > 0) slots.put(i + 1, cid);
+                }
+            }
+            if (!slots.isEmpty()) partyCharacters.put(partyId, slots);
+            pos = rb + 1;
+        }
+    }
+
+    public synchronized List<CharEntry> getPartyCharacters(long partyId) {
+        Map<Integer, Long> slots = partyCharacters.get(partyId);
+        List<CharEntry> result = new ArrayList<>();
+        if (slots != null && !slots.isEmpty()) {
+            for (Long cid : slots.values()) {
+                for (CharEntry c : characters) {
+                    if (c.id == cid) { result.add(c); break; }
+                }
+            }
+        }
+        if (result.isEmpty()) {
+            int n = Math.min(5, characters.size());
+            for (int i = 0; i < n; i++) result.add(characters.get(i));
+        }
+        return result;
+    }
+
     private synchronized void persistState() {
         if (saveFile == null) return;
         File parent = saveFile.getParentFile();
@@ -788,7 +957,28 @@ public final class SaveStore {
                     .append(g.effectMasterId).append(',').append(g.itemMasterId).append(']');
                 firstG = false;
             }
-            sb.append("]}");
+            sb.append("],\"locations\":{");
+            boolean firstL = true;
+            for (Map.Entry<Long, Integer> e : savedLocationSeqs.entrySet()) {
+                if (!firstL) sb.append(',');
+                sb.append('"').append(e.getKey()).append("\":").append(e.getValue());
+                firstL = false;
+            }
+            sb.append("},\"partyChars\":{");
+            boolean firstPc = true;
+            for (Map.Entry<Long, Map<Integer, Long>> e : new TreeMap<>(partyCharacters).entrySet()) {
+                if (!firstPc) sb.append(',');
+                sb.append('"').append(e.getKey()).append("\":[");
+                Map<Integer, Long> slots = e.getValue();
+                for (int slotPos = 1; slotPos <= 6; slotPos++) {
+                    if (slotPos > 1) sb.append(',');
+                    Long cid = slots.get(slotPos);
+                    sb.append(cid != null ? cid : 0L);
+                }
+                sb.append(']');
+                firstPc = false;
+            }
+            sb.append("},\"manualEpisodeProgress\":").append(manualEpisodeProgress).append("}");
             fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
             fos.flush();
         } catch (IOException ignored) {
@@ -920,8 +1110,14 @@ public final class SaveStore {
             long pid = partyIdBase + i;
             int[] slot = partySlots.get(i);
             addTagged(objects, 68, pid, slot[0], slot[1], "");
+            Map<Integer, Long> savedSlots = partyCharacters.get(pid);
             for (int pos = 1; pos <= 6; pos++) {
-                Long cid = pos <= defaultCharCount ? characters.get(pos - 1).id : null;
+                Long cid;
+                if (savedSlots != null && !savedSlots.isEmpty()) {
+                    cid = savedSlots.get(pos);
+                } else {
+                    cid = pos <= defaultCharCount ? characters.get(pos - 1).id : null;
+                }
                 addTagged(objects, 69, partyCharSeq++, pid, pos, null, cid, null);
                 Long mid = pos <= defaultMemCount ? memoryIds.get(pos - 1) : null;
                 addTagged(objects, 70, partyMemSeq++, pid, pos, mid);
@@ -1273,7 +1469,6 @@ public final class SaveStore {
 
     private int moduleLevelCap(int tier) {
         Integer cap = moduleLevelCapByTier.get(clampModuleTier(tier));
-        // Fallback matches tag 221: tier 1 -> Lv10, each tier +5, tier 10 -> Lv55.
         return cap != null ? cap : (5 * clampModuleTier(tier) + 5);
     }
 
@@ -1284,9 +1479,6 @@ public final class SaveStore {
     public synchronized Object[] levelUpModule(long moduleId, Integer toLevel) {
         ModuleEntry m = moduleById.get(moduleId);
         if (m == null) return null;
-        // Absolute target like character level-up: a retried request with the
-        // same toLevel is a no-op instead of levelling twice, and the target
-        // is clamped to the master-data cap for the current tier.
         int target = toLevel != null
             ? Math.max(m.level, clampModuleLevel(m.tier, toLevel))
             : clampModuleLevel(m.tier, m.level + 1);
@@ -1402,6 +1594,11 @@ public final class SaveStore {
     public synchronized int getCharacterLevel(long charId) {
         CharEntry ch = findCharacter(charId);
         return ch == null ? 100 : progressOf(ch).level;
+    }
+
+    public synchronized int getCharacterCombatPower(long charId) {
+        CharEntry ch = findCharacter(charId);
+        return ch == null ? 50000 : progressOf(ch).combatPower;
     }
 
     public synchronized Object[] buildCharacterTag40(long charId) {
