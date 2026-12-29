@@ -269,6 +269,11 @@ final class GameplayHandlers {
         BattleSimulator.BattleSimulationResult sim = BattleSimulator.simulate(
             allies, enemies, seed, 30, bgm, fieldConfigJson
         );
+        ServerLog.info("BATTLE", "partyId=" + partyId + " questId=" + questId
+            + " loc=" + (stage != null ? stage.locationMasterId : 0L)
+            + " seq=" + (stage != null ? stage.sequence : 0)
+            + " allies=" + allies.size() + " enemies=" + enemies.size()
+            + " turns=" + sim.turnsPlayed + " win=" + sim.isWin);
 
         Object[] rewards = new Object[0];
         Object[] present = new Object[0];

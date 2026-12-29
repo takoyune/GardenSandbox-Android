@@ -210,27 +210,70 @@ final class TabAndEconomyHandlers {
                         int slotNum = asInt(sp, 0, 1);
                         int type = asInt(sp, 1, 1);
                         long bgId = asLongObj(sp, 2, 1L);
-                        Object c1 = sp.size() > 3 ? sp.get(3) : null;
-                        Object j1 = sp.size() > 4 ? sp.get(4) : null;
-                        Object c2 = sp.size() > 5 ? sp.get(5) : null;
-                        Object j2 = sp.size() > 6 ? sp.get(6) : null;
-                        Object mem = sp.size() > 7 ? sp.get(7) : null;
-                        Object scen = sp.size() > 8 ? sp.get(8) : null;
+                        Long c1 = sp.size() > 3 && sp.get(3) instanceof Number ? ((Number) sp.get(3)).longValue() : null;
+                        String j1 = sp.size() > 4 && sp.get(4) != null ? String.valueOf(sp.get(4)) : null;
+                        Long c2 = sp.size() > 5 && sp.get(5) instanceof Number ? ((Number) sp.get(5)).longValue() : null;
+                        String j2 = sp.size() > 6 && sp.get(6) != null ? String.valueOf(sp.get(6)) : null;
+                        Long mem = sp.size() > 7 && sp.get(7) instanceof Number ? ((Number) sp.get(7)).longValue() : null;
+                        Long scen = sp.size() > 8 && sp.get(8) instanceof Number ? ((Number) sp.get(8)).longValue() : null;
                         boolean isAdult = sp.size() > 9 && sp.get(9) instanceof Boolean ? (Boolean) sp.get(9) : (slotNum <= 5);
-                        Object illust = sp.size() > 10 ? sp.get(10) : null;
-                        present.add(new Object[] { 3, new Object[] {
-                            10010L + slotNum, slotNum, type, bgId, c1, j1, c2, j2, mem, scen, isAdult, illust
-                        }});
+                        Long illust = sp.size() > 10 && sp.get(10) instanceof Number ? ((Number) sp.get(10)).longValue() : null;
+                        Object[] row = store.setHomeBackgroundSlot(
+                            new SaveStore.HomeBgSlot(slotNum, type, bgId, c1, j1, c2, j2, mem, scen, isAdult, illust)
+                        );
+                        if (row != null) present.add(row);
                     }
+                    if (!present.isEmpty()) store.persistPartyChanges();
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                ServerLog.error("HOME", "Failed to save background configuration", e);
             }
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
         }
-        if ("POST".equals(method) && ("/api/home/background/unlock".equals(lower)
-            || "/api/home/random/configuration".equals(lower)
-            || "/api/home/soundtrack/configuration".equals(lower))) {
+        if ("POST".equals(method) && "/api/home/random/configuration".equals(lower)) {
+            boolean isRandom = false;
+            int lastSlot = 1;
+            try {
+                Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
+                if (dec instanceof List<?>) {
+                    List<?> arr = (List<?>) dec;
+                    isRandom = arr.size() > 0 && Boolean.TRUE.equals(arr.get(0));
+                    lastSlot = arr.size() > 1 && arr.get(1) instanceof Number ? ((Number) arr.get(1)).intValue() : 1;
+                }
+            } catch (Exception ignored) {
+            }
+            Object[] tag190 = store.setHomeRandomConfig(isRandom, lastSlot);
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[] { tag190 }, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && "/api/home/soundtrack/configuration".equals(lower)) {
+            long bgmId = 2L;
+            long[] randIds = new long[0];
+            boolean isRandom = false;
+            try {
+                Object dec = MsgPack.decode(MsgPack.gunzipIfNeeded(reqBody));
+                if (dec instanceof List<?>) {
+                    List<?> arr = (List<?>) dec;
+                    if (arr.size() > 0 && arr.get(0) instanceof Number) bgmId = ((Number) arr.get(0)).longValue();
+                    if (arr.size() > 1 && arr.get(1) instanceof List<?>) {
+                        List<?> rList = (List<?>) arr.get(1);
+                        randIds = new long[rList.size()];
+                        for (int i = 0; i < rList.size(); i++) {
+                            if (rList.get(i) instanceof Number) randIds[i] = ((Number) rList.get(i)).longValue();
+                        }
+                    }
+                    if (arr.size() > 2 && arr.get(2) instanceof Boolean) isRandom = (Boolean) arr.get(2);
+                }
+            } catch (Exception e) {
+                ServerLog.error("HOME", "Failed to save soundtrack configuration", e);
+            }
+            Object[] tag4 = store.setHomeSoundtrackConfig(bgmId, randIds, isRandom);
+            ServerLog.info("HOME", "soundtrack bgmId=" + bgmId + " random=" + isRandom + " randCount=" + randIds.length);
+            LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[] { tag4 }, new Object[0]);
+            return true;
+        }
+        if ("POST".equals(method) && "/api/home/background/unlock".equals(lower)) {
             LocalServer.sendMsgPackOk(out, new Object[] { true });
             return true;
         }
@@ -400,6 +443,7 @@ final class TabAndEconomyHandlers {
         if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.endsWith("/remove")) {
             int position = (int) LocalServer.parseFirstLongInPath(lower);
             Object[] removed = store.removeLevelLinkSlot(position);
+            ServerLog.info("LEVELLINK", "remove pos=" + position + " removed=" + (removed != null));
             Object[] deleted = removed != null
                 ? new Object[] {
                     new Object[] { "LevelLinkSlot", 200000L + position },
@@ -608,6 +652,56 @@ final class TabAndEconomyHandlers {
             return true;
         }
 
+        // ---- Smart Device: TALK / Calls (tag 96) & Tweety SNS (tags 92, 93) ----
+        if ("POST".equals(method) && lower.startsWith("/api/sns/talks/") && lower.endsWith("/finish")) {
+            long talkId = LocalServer.parseFirstLongInPath(lower);
+            if (talkId > 0) {
+                Object[] row = store.markTalkFinished(talkId);
+                LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[] { row }, new Object[0]);
+            } else {
+                LocalServer.sendMsgPackOk(out, new Object[] { true });
+            }
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/sns/timelines/") && lower.endsWith("/reads")) {
+            long tlId = LocalServer.parseFirstLongInPath(lower);
+            if (tlId > 0) {
+                Object[] row = store.markSnsTimelineRead(tlId);
+                LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[] { row }, new Object[0]);
+            } else {
+                LocalServer.sendMsgPackOk(out, new Object[] { true });
+            }
+            return true;
+        }
+        if ("POST".equals(method) && ("/api/sns/timelines/reads".equals(lower)
+            || "/api/sns/posts/reads".equals(lower)
+            || (lower.startsWith("/api/sns/posts/") && lower.endsWith("/read"))
+            || (lower.startsWith("/api/sns/companyposts/") && lower.endsWith("/getreward")))) {
+            LocalServer.sendMsgPackOk(out, new Object[] { true });
+            return true;
+        }
+        if ("POST".equals(method) && lower.startsWith("/api/sns/posts/branches/") && lower.contains("/branchselection/")) {
+            long[] ids = parseTwoLongs(lower);
+            if (ids[0] > 0 && ids[1] > 0) {
+                Object[] row = store.setSnsBranchSelection(ids[0], ids[1]);
+                LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[] { row }, new Object[0]);
+            } else {
+                LocalServer.sendMsgPackOk(out, new Object[] { true });
+            }
+            return true;
+        }
+
+        // ---- 1.0.82 Mini-Game: waterfallDodge ----
+        if ("POST".equals(method) && lower.startsWith("/api/minigame/")
+            && (lower.endsWith("/waterfalldodge/start") || lower.endsWith("/waterfalldodge/end"))) {
+            LocalServer.sendMsgPackOk(out, new Object[] { true });
+            return true;
+        }
+        if ("GET".equals(method) && lower.startsWith("/api/minigame/") && lower.endsWith("/waterfalldodge/ranking/incircle")) {
+            LocalServer.sendMsgPackOk(out, new Object[] { new Object[0] });
+            return true;
+        }
+
         return false;
     }
 
@@ -720,6 +814,7 @@ final class TabAndEconomyHandlers {
                 List<?> slots = unwrapPartySlots((List<?>) dec);
                 collectSlotUpdates(partyId, slots, includeChars, includeMems, present);
                 if (includeChars && !slots.isEmpty()) store.persistPartyChanges();
+                ServerLog.info("PARTY", "save partyId=" + partyId + " slots=" + slots.size() + " updated=" + present.size());
             }
         } catch (Exception ignored) {
         }

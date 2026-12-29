@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.0.5 — Game `1.0.82` (2026-12-30)
+
+> **Caution:** The 2 new New Year characters (`121303` Dorothea Kirkland and `165301` Claudia Wagner) are missing `Tag 56` (`CharacterSkillMaster`) rows in the current `master_data.bin` (and Claudia's `Tag 66` skill names are still blank). Their **Skills** tab may show the previous character's skills until the official server pushes a refreshed `master_data.bin`.
+
+### Added
+- Upgraded base client to **`1.0.82`** (`versionCode 96`) and synced `master_data.bin` (`168,187` rows, `1798515581_1798515581`, `101` characters, `1,095` episodes, `7,271` user data objects).
+- **Smart Device → TALK / Calls (`Tag 96`) & Tweety SNS (`Tag 93` / `Tag 92`):** filtered against valid `Mtag 53` characters, added all `/api/sns/*` routes, and persisted `finishedTalks` and `snsBranches`.
+- **1.0.82 `waterfallDodge` mini-game:** added local stubs for `/api/miniGame/{id}/waterfallDodge/{start,end,ranking/inCircle}`.
+- **Diagnostics (`ServerLog.java`, `TestServerLog.java`):** rolling `local_server.log` (1 MB rotation, CDN `HIT`/`MISS` status logging, never logs tokens) plus **Tools → Save Log to Downloads** (`Download/GardenSandbox_local_server.log`), **Share Log**, and **Clear Log**.
+
+### Fixed
+- **Memory Episode thumbnails & BGM album covers:** rotated `assetsUrl` to live `69-71b17854-c4f7-4272-b037-23ca864b271d/BundleAssets/`.
+- **Home character display & BGM persistence:** persisted `homeBgSlots` (`Tag 3`), `homeBgCfg` (`Tag 190`), and `homeSoundtrack` (`Tag 4` + `GET /api/home/soundtrack/configuration`).
+- **Bundled `.bin` scenes (`1,157` → `1,203`):** added `46` missing Character/Memory scenes and replaced `35` mismatched files against `GardenSandbox-Scenes/scenes_sha256.txt` (non-JP only).
+
+---
+
 ## v1.0.4 — Game `1.0.81` (2026-12-27)
 
 ### Added

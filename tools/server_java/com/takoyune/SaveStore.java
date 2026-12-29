@@ -241,6 +241,15 @@ public final class SaveStore {
     public final List<Long> typeEquipIds = new ArrayList<>();
     public final List<Long> gradualMissionGroupIds = new ArrayList<>();
     public final List<Long> sdCharIds = new ArrayList<>();
+    // Smart Device: TALK/Calls (tag 96) & Tweety SNS (tags 92, 93)
+    public final Set<Long> validCharMasterIds = new HashSet<>();
+    private final List<long[]> rawTalks = new ArrayList<>(); // [talkId, reqCharId]
+    private final List<long[]> rawSnsTimelines = new ArrayList<>(); // [tlId, reqCharId]
+    private final Map<Long, Integer> snsMaxSeqByTimeline = new HashMap<>();
+    public final List<Long> talkIds = new ArrayList<>();
+    public final Set<Long> finishedTalkIds = new HashSet<>();
+    public final Map<Long, Integer> snsTimelineMaxSeq = new TreeMap<>();
+    public final Map<Long, Long> snsBranchSelections = new TreeMap<>(); // branchId -> selId
     public final List<RelicEntry> mazeRelics = new ArrayList<>();
     public final Map<Long, String> mazeBgAssets = new HashMap<>();
     public final List<Long> moduleMasterIds = new ArrayList<>();
@@ -263,6 +272,47 @@ public final class SaveStore {
     private MasterBattleCatalog battleCatalog = MasterBattleCatalog.fromRows(Collections.emptyList());
     public final Map<Long, Map<Integer, Long>> partyCharacters = new HashMap<>(); // partyId -> (pos -> charId)
     private final Map<Long, Integer> savedLocationSeqs = new TreeMap<>(); // locId -> MaxSequence override
+    public final Map<Integer, HomeBgSlot> homeBgSlots = new TreeMap<>();
+    public boolean homeBgIsRandom = false;
+    public int homeBgLastSlot = 1;
+    public long homeSoundtrackId = 2L;
+    public boolean homeSoundtrackIsRandom = false;
+    public long[] homeSoundtrackRandomIds = new long[0];
+
+    public static final class HomeBgSlot {
+        public final int slot;
+        public final int type;
+        public final long bgId;
+        public final Long c1;
+        public final String j1;
+        public final Long c2;
+        public final String j2;
+        public final Long mem;
+        public final Long scen;
+        public final boolean isAdult;
+        public final Long illust;
+
+        public HomeBgSlot(int slot, int type, long bgId, Long c1, String j1, Long c2, String j2,
+                          Long mem, Long scen, boolean isAdult, Long illust) {
+            this.slot = slot;
+            this.type = type;
+            this.bgId = bgId;
+            this.c1 = c1;
+            this.j1 = j1;
+            this.c2 = c2;
+            this.j2 = j2;
+            this.mem = mem;
+            this.scen = scen;
+            this.isAdult = isAdult;
+            this.illust = illust;
+        }
+
+        public Object[] toTag3Row() {
+            return new Object[] { 3, new Object[] {
+                10010L + slot, slot, type, bgId, c1, j1, c2, j2, mem, scen, isAdult, illust
+            }};
+        }
+    }
     public final Map<Long, long[]> gachaWishes = new HashMap<>();
     public final Map<Long, Integer> exchangeCounts = new HashMap<>();
     public final Map<Long, Integer> shopBoughtCounts = new HashMap<>();
@@ -291,6 +341,7 @@ public final class SaveStore {
         this.masterVersion = String.valueOf(pkg.get(1));
 
         parseMasterRows(rows);
+        filterSnsByValidCharacters();
         this.battleCatalog = MasterBattleCatalog.fromRows(rows);
         loadPersistedState();
         populateModules();
@@ -341,6 +392,7 @@ public final class SaveStore {
                         int charType = (int) asLong(row, 6, 1L);
                         if (charType <= 0) charType = 1;
                         characters.add(new CharEntry(cId, cId, baseId, rarity, charType));
+                        validCharMasterIds.add(cId);
                     }
                     break;
                 }
@@ -553,6 +605,33 @@ public final class SaveStore {
                     }
                     break;
                 }
+                case 89: { // SnsPostBranchSelectionMaster: [selId, branchId]
+                    long selId = asLong(row, 0, 0L);
+                    long brId = asLong(row, 1, 0L);
+                    if (selId > 0 && brId > 0 && !snsBranchSelections.containsKey(brId)) {
+                        snsBranchSelections.put(brId, selId);
+                    }
+                    break;
+                }
+                case 90: { // SnsPostMaster: [postId, tlId, ..., seq@6]
+                    long tlId = asLong(row, 1, 0L);
+                    int seq = row.size() > 6 ? (int) asLong(row, 6, 1L) : 1;
+                    if (seq < 1) seq = 1;
+                    if (tlId > 0) snsMaxSeqByTimeline.merge(tlId, seq, Math::max);
+                    break;
+                }
+                case 91: { // SnsTimelineMaster: [tlId, ..., reqCharId@4]
+                    long tlId = asLong(row, 0, 0L);
+                    long reqCharId = row.size() > 4 ? asLong(row, 4, 0L) : 0L;
+                    if (tlId > 0) rawSnsTimelines.add(new long[] { tlId, reqCharId });
+                    break;
+                }
+                case 94: { // TalkMaster: [talkId, ..., reqCharId@5]
+                    long talkId = asLong(row, 0, 0L);
+                    long reqCharId = row.size() > 5 ? asLong(row, 5, 0L) : 0L;
+                    if (talkId > 0) rawTalks.add(new long[] { talkId, reqCharId });
+                    break;
+                }
                 case 237: { long v = asLong(row, 0, 0L); if (v > 0) gradualMissionGroupIds.add(v); break; }
                 case 294: { long v = asLong(row, 0, 0L); if (v > 0) sdCharIds.add(v); break; }
                 default:
@@ -602,6 +681,9 @@ public final class SaveStore {
                 }
             });
             parsePartyCharactersSection(text);
+            parseHomeConfigSection(text);
+            parseLongListSection(text, "finishedTalks", finishedTalkIds);
+            parseLongMapSection(text, "snsBranches", snsBranchSelections);
         } catch (Exception ignored) {
         }
     }
@@ -842,6 +924,97 @@ public final class SaveStore {
         persistState();
     }
 
+    public synchronized Object[] setHomeBackgroundSlot(HomeBgSlot slot) {
+        if (slot == null || slot.slot < 1) return null;
+        homeBgSlots.put(slot.slot, slot);
+        return slot.toTag3Row();
+    }
+
+    public synchronized Object[] setHomeRandomConfig(boolean isRandom, int lastSlot) {
+        homeBgIsRandom = isRandom;
+        homeBgLastSlot = Math.max(1, lastSlot);
+        persistState();
+        return new Object[] { 190, new Object[] { USER_ID, homeBgIsRandom, homeBgLastSlot } };
+    }
+
+    public synchronized Object[] setHomeSoundtrackConfig(long bgmId, long[] randomIds, boolean isRandom) {
+        homeSoundtrackId = bgmId > 0 ? bgmId : 2L;
+        homeSoundtrackRandomIds = randomIds != null ? randomIds : new long[0];
+        homeSoundtrackIsRandom = isRandom;
+        persistState();
+        return new Object[] { 4, new Object[] { USER_ID, homeSoundtrackId, homeSoundtrackIsRandom } };
+    }
+
+    public synchronized long[] getHomeSoundtrackRandomIds() {
+        return homeSoundtrackRandomIds != null ? homeSoundtrackRandomIds : new long[0];
+    }
+
+    private void parseHomeConfigSection(String json) {
+        String st = extractBracketContent(json, "homeSoundtrack", '[', ']');
+        if (st != null && !st.isEmpty()) {
+            try {
+                int c1 = st.indexOf(',');
+                int c2 = c1 >= 0 ? st.indexOf(',', c1 + 1) : -1;
+                if (c1 > 0 && c2 > c1) {
+                    homeSoundtrackId = Long.parseLong(st.substring(0, c1).trim());
+                    homeSoundtrackIsRandom = Integer.parseInt(st.substring(c1 + 1, c2).trim()) != 0;
+                    int lb = st.indexOf('[', c2);
+                    int rb = st.indexOf(']', lb);
+                    if (lb >= 0 && rb > lb) {
+                        String inner = st.substring(lb + 1, rb).trim();
+                        if (!inner.isEmpty()) {
+                            String[] parts = inner.split(",");
+                            long[] ids = new long[parts.length];
+                            for (int i = 0; i < parts.length; i++) ids[i] = Long.parseLong(parts[i].trim());
+                            homeSoundtrackRandomIds = ids;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        String hc = extractBracketContent(json, "homeBgCfg", '[', ']');
+        if (hc != null && !hc.isEmpty()) {
+            String[] parts = hc.split(",");
+            if (parts.length >= 2) {
+                homeBgIsRandom = Integer.parseInt(parts[0].trim()) != 0;
+                homeBgLastSlot = Math.max(1, Integer.parseInt(parts[1].trim()));
+            }
+        }
+        String hs = extractBracketContent(json, "homeBgSlots", '[', ']');
+        if (hs != null && !hs.isEmpty()) {
+            int pos = 0;
+            while (pos < hs.length()) {
+                int lb = hs.indexOf('[', pos);
+                if (lb < 0) break;
+                int rb = hs.indexOf(']', lb);
+                if (rb < 0) break;
+                String[] p = hs.substring(lb + 1, rb).split(",");
+                if (p.length >= 9) {
+                    int s = Integer.parseInt(p[0].trim());
+                    int t = Integer.parseInt(p[1].trim());
+                    long bg = Long.parseLong(p[2].trim());
+                    long c1v = Long.parseLong(p[3].trim());
+                    long c2v = Long.parseLong(p[4].trim());
+                    long mv = Long.parseLong(p[5].trim());
+                    long sv = Long.parseLong(p[6].trim());
+                    boolean ad = Integer.parseInt(p[7].trim()) != 0;
+                    long iv = Long.parseLong(p[8].trim());
+                    homeBgSlots.put(s, new HomeBgSlot(
+                        s, t, bg,
+                        c1v > 0 ? c1v : null, null,
+                        c2v > 0 ? c2v : null, null,
+                        mv > 0 ? mv : null,
+                        sv > 0 ? sv : null,
+                        ad,
+                        iv > 0 ? iv : null
+                    ));
+                }
+                pos = rb + 1;
+            }
+        }
+    }
+
     private void parsePartyCharactersSection(String json) {
         String body = extractBracketContent(json, "partyChars", '{', '}');
         if (body == null || body.isEmpty()) return;
@@ -978,6 +1151,30 @@ public final class SaveStore {
                 sb.append(']');
                 firstPc = false;
             }
+            sb.append("},\"homeSoundtrack\":[").append(homeSoundtrackId).append(',')
+                .append(homeSoundtrackIsRandom ? 1 : 0).append(",[");
+            for (int i = 0; i < homeSoundtrackRandomIds.length; i++) {
+                if (i > 0) sb.append(',');
+                sb.append(homeSoundtrackRandomIds[i]);
+            }
+            sb.append("]],\"homeBgCfg\":[").append(homeBgIsRandom ? 1 : 0).append(',').append(homeBgLastSlot)
+                .append("],\"homeBgSlots\":[");
+            boolean firstHs = true;
+            for (HomeBgSlot hs : homeBgSlots.values()) {
+                if (!firstHs) sb.append(',');
+                sb.append('[').append(hs.slot).append(',').append(hs.type).append(',').append(hs.bgId).append(',')
+                    .append(hs.c1 != null ? hs.c1 : 0L).append(',')
+                    .append(hs.c2 != null ? hs.c2 : 0L).append(',')
+                    .append(hs.mem != null ? hs.mem : 0L).append(',')
+                    .append(hs.scen != null ? hs.scen : 0L).append(',')
+                    .append(hs.isAdult ? 1 : 0).append(',')
+                    .append(hs.illust != null ? hs.illust : 0L).append(']');
+                firstHs = false;
+            }
+            sb.append("],\"finishedTalks\":[");
+            appendLongs(sb, finishedTalkIds);
+            sb.append("],\"snsBranches\":{");
+            appendLongMap(sb, snsBranchSelections);
             sb.append("},\"manualEpisodeProgress\":").append(manualEpisodeProgress).append("}");
             fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
             fos.flush();
@@ -1151,13 +1348,19 @@ public final class SaveStore {
 
         // HomeBackgroundConfigurationSlot (tag 3, 10 slots)
         for (int s = 1; s <= 10; s++) {
-            addTagged(objects, 3, 10010L + s, s, 1, 1L, firstCharId, null, null, null, null, null, s <= 5, null);
+            HomeBgSlot hs = homeBgSlots.get(s);
+            if (hs != null) {
+                addTagged(objects, 3, 10010L + hs.slot, hs.slot, hs.type, hs.bgId,
+                    hs.c1, hs.j1, hs.c2, hs.j2, hs.mem, hs.scen, hs.isAdult, hs.illust);
+            } else {
+                addTagged(objects, 3, 10010L + s, s, 1, 1L, firstCharId, null, null, null, null, null, s <= 5, null);
+            }
         }
 
         // HomeSoundtrackConfiguration (tag 4), ThumbnailFrame (tag 24), HomeBackgroundConfiguration (tag 190), Simulation (tag 85)
-        addTagged(objects, 4, USER_ID, 2L, false);
+        addTagged(objects, 4, USER_ID, homeSoundtrackId, homeSoundtrackIsRandom);
         addTagged(objects, 24, 13505L, 8);
-        addTagged(objects, 190, USER_ID, false, 1);
+        addTagged(objects, 190, USER_ID, homeBgIsRandom, homeBgLastSlot);
         addTagged(objects, 85, USER_ID, 1);
 
         // LevelLink (tag 60), LevelLinkSlot (tag 62), LevelLinkSyncLevel (tag 140)
@@ -1340,7 +1543,50 @@ public final class SaveStore {
             addTagged(objects, 226, g.id, g.moduleId, g.order, g.isLocked, g.effectMasterId, g.itemMasterId);
         }
 
+        // Smart Device: Talk (tag 96), SnsTimeline (tag 93), SnsPostBranchSelection (tag 92)
+        for (Long tkId : talkIds) {
+            addTagged(objects, 96, tkId, tkId, finishedTalkIds.contains(tkId));
+        }
+        for (Map.Entry<Long, Integer> tl : snsTimelineMaxSeq.entrySet()) {
+            addTagged(objects, 93, tl.getKey(), tl.getKey(), tl.getValue(), true);
+        }
+        for (Map.Entry<Long, Long> sb : snsBranchSelections.entrySet()) {
+            addTagged(objects, 92, sb.getKey(), sb.getKey(), sb.getValue());
+        }
+
         return objects;
+    }
+
+    private void filterSnsByValidCharacters() {
+        Set<Long> seenTalk = new LinkedHashSet<>();
+        for (long[] t : rawTalks) {
+            if (!validCharMasterIds.isEmpty() && t[1] > 0 && !validCharMasterIds.contains(t[1])) continue;
+            if (seenTalk.add(t[0])) talkIds.add(t[0]);
+        }
+        for (long[] tl : rawSnsTimelines) {
+            if (!validCharMasterIds.isEmpty() && tl[1] > 0 && !validCharMasterIds.contains(tl[1])) continue;
+            int seq = snsMaxSeqByTimeline.getOrDefault(tl[0], 1);
+            snsTimelineMaxSeq.put(tl[0], Math.max(1, seq));
+        }
+    }
+
+    public synchronized Object[] markTalkFinished(long talkMasterId) {
+        finishedTalkIds.add(talkMasterId);
+        persistState();
+        return new Object[] { 96, new Object[] { talkMasterId, talkMasterId, true } };
+    }
+
+    public synchronized Object[] markSnsTimelineRead(long timelineMasterId) {
+        int seq = snsTimelineMaxSeq.getOrDefault(timelineMasterId, 1);
+        snsTimelineMaxSeq.put(timelineMasterId, seq);
+        persistState();
+        return new Object[] { 93, new Object[] { timelineMasterId, timelineMasterId, seq, true } };
+    }
+
+    public synchronized Object[] setSnsBranchSelection(long branchId, long selectionId) {
+        snsBranchSelections.put(branchId, selectionId);
+        persistState();
+        return new Object[] { 92, new Object[] { branchId, branchId, selectionId } };
     }
 
     // ---- Tier 2 Mutation Helpers ----

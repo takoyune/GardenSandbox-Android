@@ -2,13 +2,13 @@
 
 # GardenSandbox-Android
 
-**Standalone Local Private Server APK for *Muv-Luv Girls Garden X* (`1.0.81`)**
+**Standalone Local Private Server APK for *Muv-Luv Girls Garden X* (`1.0.82`)**
 
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(arm64--v8a)-3DDC84?logo=android&logoColor=white)](#installation)
-[![Game Version](https://img.shields.io/badge/Client-1.0.81%20(v95)-blue)](#whats-inside-1081-private)
+[![Game Version](https://img.shields.io/badge/Client-1.0.82%20(v96)-blue)](#whats-inside-1082-private)
 [![Price](https://img.shields.io/badge/Price-100%25%20FREE-success)](#notice--takoyune)
 [![Local Server](https://img.shields.io/badge/Local%20Server-127.0.0.1%3A5055-informational)](#features)
-[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C157%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
+[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C203%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
 
 </div>
 
@@ -29,17 +29,17 @@ Runs the **private game server entirely on your Android phone** — no laptop, n
 
 ---
 
-## What's Inside (`1.0.81-private`)
+## What's Inside (`1.0.82-private`)
 
 | Metric | Value |
 |---|---|
-| **Base Client** | `1.0.81` (`versionCode 95`, `arm64-v8a`, target SDK 36) |
+| **Base Client** | `1.0.82` (`versionCode 96`, `arm64-v8a`, target SDK 36) |
 | **Package Name** | `com.takoyune.muvluvgg.priv` (`MuvLuv GGX (Private)`) |
 | **Embedded Server** | Pure-Java HTTP/1.1 + MessagePack (`Lz4BlockArray`) on `127.0.0.1:5055` |
-| **Master Data** | `165,736` rows (`1797924766_1798081200`) |
-| **Unlocked Characters** | `99` (Lv. 100, Max Rarity, Max Affection) |
-| **Unlocked Episodes** | `1,085` unlocked, **`1,157`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED.md), `[Available]` / `[Missing]` labels) |
-| **User Data Objects** | `6,134` hydrated objects (`26` party slots, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
+| **Master Data** | `168,187` rows (`1798515581_1798515581`) |
+| **Unlocked Characters** | `101` (Lv. 100, Max Rarity, Max Affection) |
+| **Unlocked Episodes** | `1,095` unlocked, **`1,203`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED.md), `[Available]` / `[Missing]` labels) |
+| **User Data Objects** | `7,271` hydrated objects (`26` party slots, `TALK`, `Tweety`, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
 | **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `locations`, `partyChars`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`, `charProgress`, `skillLevels`, `actuatorLevels`, `levelLink`, `moduleProgress`, `moduleGears`, `manualEpisodeProgress`) |
 
@@ -87,7 +87,7 @@ flowchart LR
 ## Installation
 
 1. Download the latest `MuvLuvGirlsGardenX_PrivateServer.apk` from **Releases**.
-2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.4.md](docs/RELEASE_NOTES_v1.0.4.md).
+2. Verify the SHA-256 checksum listed in [RELEASE_NOTES_v1.0.5.md](docs/RELEASE_NOTES_v1.0.5.md).
 3. Install on an Android 7.0+ (`arm64-v8a`) device.
    - *Already have the official APK installed?* Keep it — this uses a separate package ID (`com.takoyune.muvluvgg.priv`) and separate save data.
    - *Play Protect or Xiaomi/HyperOS warning?* Allow installing from unknown sources (or tap **Install** on the USB prompt if installing via ADB).
@@ -138,6 +138,7 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
   java -cp build/test_classes TestModuleCap local/master_data.bin
   java -cp build/test_classes TestResetEpisodeProgress local/master_data.bin
   java -cp build/test_classes TestBattleSimulator local/master_data.bin
+  java -cp build/test_classes TestServerLog
   java -cp build/test_classes TestLocalServer local/master_data.bin local/scenes
   ```
 
@@ -145,6 +146,7 @@ The embedded Java server (`tools/server_java/`) and its PC tests are open-source
 
 ## Documentation
 
+- [Release Notes (v1.0.5 / Game 1.0.82)](docs/RELEASE_NOTES_v1.0.5.md)
 - [Release Notes (v1.0.4 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.4.md)
 - [Added & Updated Scenes (`1,115` → `1,157`)](docs/SCENES_ADDED.md)
 - [Release Notes (v1.0.3 / Game 1.0.81)](docs/RELEASE_NOTES_v1.0.3.md)

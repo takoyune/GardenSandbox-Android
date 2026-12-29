@@ -33,12 +33,11 @@ public class TestLocalServer {
     }
 
     public static void main(String[] args) throws Exception {
-        final String scenesDir = args.length > 1 ? args[1] : "local/scenes";
         LocalServer srv = new LocalServer(
             relPath -> {
                 if ("master_data.bin".equals(relPath)) return new FileInputStream(args[0]);
-                if ("scenes_index.txt".equals(relPath)) return new FileInputStream(new File(scenesDir, "scenes_index.txt"));
-                File alt = new File(scenesDir, relPath.replace("scenes/", ""));
+                if ("scenes_index.txt".equals(relPath)) return new FileInputStream("local/scenes/scenes_index.txt");
+                File alt = new File("local/scenes", relPath.replace("scenes/", ""));
                 return new FileInputStream(alt);
             },
             new File("build/test_java"),
@@ -77,6 +76,16 @@ public class TestLocalServer {
         check("POST", base + "/api/character/skills/100201/10020101/levelup", new byte[0], 200);
         check("POST", base + "/api/character/100201/operatingSystem/levelUp", new byte[0], 200);
 
+        // Smart Device TALK / Tweety SNS & 1.0.82 waterfallDodge mini-game
+        check("POST", base + "/api/sns/talks/1001/finish", new byte[0], 200);
+        check("POST", base + "/api/sns/timeLines/1001/reads", new byte[0], 200);
+        check("POST", base + "/api/sns/posts/branches/10/branchSelection/20", new byte[0], 200);
+        check("GET", base + "/api/home/soundtrack/configuration", null, 200);
+        check("POST", base + "/api/home/soundtrack/configuration", new byte[0], 200);
+        check("POST", base + "/api/miniGame/1/waterfallDodge/start", new byte[0], 200);
+        check("POST", base + "/api/miniGame/1/waterfallDodge/end", new byte[0], 200);
+        check("GET", base + "/api/miniGame/1/waterfallDodge/ranking/inCircle", null, 200);
+
         // Tier 3 realtime & removed choices check
         check("POST", base + "/realtime/negotiate", new byte[0], 200);
         check("GET", base + "/sandbox/choices", null, 404);
@@ -101,8 +110,8 @@ public class TestLocalServer {
         // Check EnvConfiguration URL points to 1.0.81 bundle
         HttpURLConnection c1 = (HttpURLConnection) new URL(base + "/api/Environment/EnvConfiguration").openConnection();
         String envJson = new String(c1.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        if (!envJson.contains("67-erolabs-b744f9ad-5529-4c11-aab3-006b45a52117")) {
-            throw new AssertionError("EnvConfiguration missing 1.0.81 assetsUrl: " + envJson);
+        if (!envJson.contains("69-71b17854-c4f7-4272-b037-23ca864b271d")) {
+            throw new AssertionError("EnvConfiguration missing 1.0.82 assetsUrl: " + envJson);
         }
         System.out.println("ALL ENDPOINT SMOKE TESTS PASSED!");
         System.exit(0);

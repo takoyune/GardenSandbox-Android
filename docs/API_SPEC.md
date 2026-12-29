@@ -1,4 +1,4 @@
-﻿# Muv-Luv Girls Garden X — Android APK (`1.0.77`) Deep-Scan API & Private Server Specification
+# Muv-Luv Girls Garden X — Android APK (`1.0.77`) Deep-Scan API & Private Server Specification
 
 > **Primary Lead:** MCP REA (`inspect_apk_signature`, `open_binary`, `inspect_artifact`, `extract_artifact`, `inspect_il2cpp_metadata`, `inspect_native_exports`, `export_evidence_bundle`)  
 > **Target:** `1204_2_1_MuvLuvGirlsGardenX.apk` (SHA-256: `e7e2d9184b68c63540d743bcd9ad8ee73152a16783f24f2bf739962a38b002dc`, `248,278,817` bytes)  

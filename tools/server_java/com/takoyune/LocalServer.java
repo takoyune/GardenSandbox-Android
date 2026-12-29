@@ -32,7 +32,7 @@ public final class LocalServer {
 
     public static final int PORT = 5055;
     private static final String UPSTREAM_CDN = "https://yeuv.rwmoju.com/";
-    private static final String ASSETS_URL_BUNDLE = "67-erolabs-b744f9ad-5529-4c11-aab3-006b45a52117/BundleAssets/";
+    private static final String ASSETS_URL_BUNDLE = "69-71b17854-c4f7-4272-b037-23ca864b271d/BundleAssets/";
     private static final String STATIC_URL_DIR = "f99e9fcd-ac02-4eb2-9faa-4a32ba544f67/DirectAssets/";
     private static final long BASE_PUBLISH_TS = 1797481324L;
     private static final int MAX_BODY_BYTES = 32 * 1024 * 1024;
@@ -55,16 +55,34 @@ public final class LocalServer {
     });
 
     public static synchronized void ensureStarted(AssetProvider assetProvider, File filesDir) throws IOException {
+        ensureStarted(assetProvider, filesDir, new File(filesDir, "logs"), "unknown-device");
+    }
+
+    public static synchronized void ensureStarted(AssetProvider assetProvider, File filesDir, File logDir, String deviceInfo) throws IOException {
         if (instance != null && !instance.serverSocket.isClosed()) {
             return;
         }
+        ServerLog.init(logDir, "Starting LocalServer | " + (deviceInfo != null ? deviceInfo : "unknown"));
         instance = new LocalServer(assetProvider, filesDir, PORT);
+    }
+
+    public static synchronized String readRecentLog(int maxChars) {
+        return ServerLog.readRecent(maxChars);
+    }
+
+    public static synchronized void clearLog() {
+        ServerLog.clear();
+    }
+
+    public static synchronized File getLogFile() {
+        return ServerLog.getLogFile();
     }
 
     /** PR #6: clears only episode read marks + scene branches; leaves Tag 75 unlocked. */
     public static synchronized boolean resetEpisodeProgress() {
         if (instance == null || instance.store == null) return false;
         instance.store.resetEpisodeProgress();
+        ServerLog.info("ACTION", "resetEpisodeProgress -> manualEpisodeProgress=true");
         return true;
     }
 
@@ -72,6 +90,7 @@ public final class LocalServer {
     public static synchronized boolean resetAllQuestsAndEpisodes() {
         if (instance == null || instance.store == null) return false;
         instance.store.resetAllQuestsAndEpisodes();
+        ServerLog.info("ACTION", "resetAllQuestsAndEpisodes -> " + getMainQuestStatusSummary());
         return true;
     }
 
@@ -79,6 +98,7 @@ public final class LocalServer {
     public static synchronized boolean clearAllQuestsAndEpisodes() {
         if (instance == null || instance.store == null) return false;
         instance.store.clearAllQuestsAndEpisodes();
+        ServerLog.info("ACTION", "clearAllQuestsAndEpisodes -> " + getMainQuestStatusSummary());
         return true;
     }
 
@@ -116,6 +136,14 @@ public final class LocalServer {
         this.serverSocket = new ServerSocket();
         this.serverSocket.setReuseAddress(true);
         this.serverSocket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 64);
+
+        int[] mq = this.store.getMainQuestProgress();
+        ServerLog.info("BOOT", "Ready on 127.0.0.1:" + getPort()
+            + " | master=" + this.store.masterVersion
+            + " | chars=" + this.store.characters.size()
+            + " | scenes=" + this.bundledSceneIds.size()
+            + " | manualEp=" + this.store.manualEpisodeProgress
+            + " | MQ=" + mq[0] + "/" + mq[1] + " hard=" + mq[2] + "/" + mq[3]);
 
         Thread acceptThread = new Thread(this::acceptLoop, "TakoYune-LocalServer");
         acceptThread.setDaemon(true);
@@ -226,8 +254,11 @@ public final class LocalServer {
                 }
             }
 
+            long t0 = System.currentTimeMillis();
             dispatch(method, path, query, reqBody, out);
-        } catch (Exception ignored) {
+            ServerLog.req(method, path, System.currentTimeMillis() - t0);
+        } catch (Exception e) {
+            ServerLog.error("HTTP", "Unhandled client error", e);
         }
     }
 
@@ -310,7 +341,7 @@ public final class LocalServer {
         }
 
         if ("GET".equals(method) && "/api/home/soundtrack/configuration".equals(lower)) {
-            sendMsgPackOk(out, new long[0]);
+            sendMsgPackOk(out, store.getHomeSoundtrackRandomIds());
             return;
         }
 
@@ -527,6 +558,7 @@ public final class LocalServer {
             if (isValidBundleOrAsset(decoded, bytes)) {
                 String ct = lower.contains(".json") ? "application/json" : "application/octet-stream";
                 String enc = isGzipped(bytes) ? "gzip" : null;
+                ServerLog.info("CDN", "HIT 200 " + decoded + " (" + bytes.length + "B)");
                 sendResponse(out, 200, ct, enc, bytes, isHead);
                 return;
             }
@@ -571,11 +603,14 @@ public final class LocalServer {
                 }
                 String ct = lower.contains(".json") ? "application/json" : "application/octet-stream";
                 String enc = isGzipped(bytes) ? "gzip" : null;
+                ServerLog.info("CDN", "MISS 200 " + decoded + " (" + bytes.length + "B)");
                 sendResponse(out, 200, ct, enc, bytes, false);
                 return;
             }
+            ServerLog.info("CDN", "MISS " + code + " " + decoded);
             sendResponse(out, code, "text/plain", null, new byte[0], false);
         } catch (IOException e) {
+            ServerLog.info("CDN", "MISS 502 " + decoded + " (" + e.getMessage() + ")");
             sendResponse(out, 502, "text/plain", null, "Upstream unreachable".getBytes(StandardCharsets.UTF_8), false);
         }
     }
