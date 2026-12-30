@@ -1,0 +1,16 @@
+GardenSandbox-Android is a free fan project. It is not official and is not
+affiliated with EROLabs or Muv-Luv. The APK is 100% FREE; if you paid for
+it, you got scammed.
+
+Created by TakoYune; the Android version is now maintained by Zuu Workshop.
+Local Server / Not Offline: the server, game data, and save run locally on
+your phone, and internet is needed at startup and for assets that are not
+cached yet.
+
+The MIT license in LICENSE covers only the embedded local server source
+code (Java) and documentation written for this project. The following are
+NOT owned by this project and are NOT licensed here:
+- Muv-Luv Girls Garden X game assets (art, audio, bundles, icons, names)
+- master_data.bin and data derived from official master data
+- Scene .bin files (story scripts, including community contributions)
+- The official client APK and third-party SDK components inside it
