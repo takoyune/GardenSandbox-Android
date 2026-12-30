@@ -18,6 +18,10 @@
 > **If you paid for this APK, you got scammed!**  
 > Made by **TakoYune**
 
+> [!WARNING]
+> ### Maintenance Notice
+> **TakoYune** will no longer actively maintain **GardenSandbox-Android** and is focusing development on the **PC client** ([GardenSandbox](https://github.com/takoyune/GardenSandbox)). Existing releases and source remain available here.
+
 ---
 
 ## Why GardenSandbox-Android?
