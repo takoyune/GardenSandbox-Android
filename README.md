@@ -16,11 +16,11 @@
 > ### Notice — TakoYune
 > This project and APK are **100% FREE**.  
 > **If you paid for this APK, you got scammed!**  
-> Made by **TakoYune**
+> Made by **TakoYune**, Android version now maintained by **Zuu Workshop**
 
 > [!WARNING]
 > ### Maintenance Notice
-> **TakoYune** will no longer actively maintain **GardenSandbox-Android** and is focusing development on the **PC client** ([GardenSandbox](https://github.com/takoyune/GardenSandbox)). Existing releases and source remain available here.
+> **TakoYune**, the original creator, has handed over **GardenSandbox-Android** to **Zuu Workshop** ([@zuubii](https://github.com/zuubii)) and is focusing development on the **PC client** ([GardenSandbox](https://github.com/takoyune/GardenSandbox)). The Android version continues here, still **100% FREE** — a **Local Server / Not Offline** build: your server, data, and save run on your phone, and internet is needed at startup and for assets that are not cached yet. This is a fan project, not official and not affiliated with EROLabs or Muv-Luv.
 
 ---
 
