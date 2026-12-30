@@ -1371,6 +1371,14 @@ public final class SaveStore {
             addTagged(objects, 62, 200000L + position, USER_ID, charMasterId, null, position);
             addTagged(objects, 140, 210000L + position, charMasterId, getCharacterLevel(charMasterId));
         }
+        if (levelLinkSlots.isEmpty()) {
+            // Keep LevelLinkSyncLevel (tag 140) non-empty so Unity's GetLevelLinkData() doesn't throw.
+            int syncCount = Math.min(5, characters.size());
+            for (int i = 0; i < syncCount; i++) {
+                CharEntry top = characters.get(i);
+                addTagged(objects, 140, 210001L + i, top.masterId, getCharacterLevel(top.masterId));
+            }
+        }
 
         // SerialCodeStatus (tag 267), Account (tag 272), Tutorial (tag 146), VipRank (tag 181)
         addTagged(objects, 267, USER_ID, null);
@@ -1867,24 +1875,36 @@ public final class SaveStore {
 
     /** Returns the updated tag-40 row, or null for an unknown character. */
     public synchronized Object[] levelUpCharacter(long charId, int targetLevel) {
+        List<Object[]> present = levelUpCharacterWithSync(charId, targetLevel);
+        return present.isEmpty() ? null : present.get(0);
+    }
+
+    /** Returns tag-40 plus any tag-140 LevelLinkSyncLevel rows for this character. */
+    public synchronized List<Object[]> levelUpCharacterWithSync(long charId, int targetLevel) {
         CharEntry ch = findCharacter(charId);
-        if (ch == null) return null;
+        if (ch == null) return Collections.emptyList();
         applyCharacterLevel(ch, targetLevel);
         persistState();
-        return buildCharacterTag40(ch.id);
+        List<Object[]> present = new ArrayList<>();
+        present.add(buildCharacterTag40(ch.id));
+        appendLevelLinkSyncRowsForChar(ch.masterId, present);
+        return present;
     }
 
     /** Batch level up; each pair is [charId, targetLevel]. One persist for the batch. */
     public synchronized List<Object[]> levelUpCharacters(List<long[]> pairs) {
         List<Object[]> present = new ArrayList<>();
+        boolean changed = false;
         for (long[] pair : pairs) {
             if (pair.length < 2) continue;
             CharEntry ch = findCharacter(pair[0]);
             if (ch == null) continue;
             applyCharacterLevel(ch, (int) pair[1]);
             present.add(buildCharacterTag40(ch.id));
+            appendLevelLinkSyncRowsForChar(ch.masterId, present);
+            changed = true;
         }
-        if (!present.isEmpty()) persistState();
+        if (changed) persistState();
         return present;
     }
 
@@ -1911,11 +1931,18 @@ public final class SaveStore {
     }
 
     public synchronized Object[] resetCharacterLevel(long charId) {
+        DeltaResult res = resetCharacterLevelWithSync(charId);
+        return res.present.isEmpty() ? null : res.present.get(0);
+    }
+
+    /** Resets level to 1 and removes the student from any LevelLink slot. */
+    public synchronized DeltaResult resetCharacterLevelWithSync(long charId) {
         CharEntry ch = findCharacter(charId);
-        if (ch == null) return null;
+        if (ch == null) return new DeltaResult(Collections.emptyList(), Collections.emptyList());
         progressOf(ch).level = 1;
+        List<Object[]> deleted = removeCharacterFromLevelLinkLocked(ch.masterId, -1);
         persistState();
-        return buildCharacterTag40(ch.id);
+        return new DeltaResult(Collections.singletonList(buildCharacterTag40(ch.id)), deleted);
     }
 
     /** Gifts are [itemMasterId, qty] pairs; affection mirrors the PC reference. */
@@ -1975,6 +2002,38 @@ public final class SaveStore {
         return new Object[] { 33, new Object[] { 40000L + actuatorMasterId, actuatorMasterId, next } };
     }
 
+    public static final class DeltaResult {
+        public final List<Object[]> present;
+        public final List<Object[]> deleted;
+        public DeltaResult(List<Object[]> present, List<Object[]> deleted) {
+            this.present = present;
+            this.deleted = deleted;
+        }
+    }
+
+    private void appendLevelLinkSyncRowsForChar(long charMasterId, List<Object[]> out) {
+        for (Map.Entry<Integer, Long> e : levelLinkSlots.entrySet()) {
+            if (e.getValue() == charMasterId) {
+                out.add(levelLinkSyncRow(e.getKey(), charMasterId));
+            }
+        }
+    }
+
+    private List<Object[]> removeCharacterFromLevelLinkLocked(long charMasterId, int keepPosition) {
+        List<Object[]> deleted = new ArrayList<>();
+        List<Integer> toRemove = new ArrayList<>();
+        for (Map.Entry<Integer, Long> e : levelLinkSlots.entrySet()) {
+            if (e.getValue() == charMasterId && e.getKey() != keepPosition) {
+                toRemove.add(e.getKey());
+            }
+        }
+        for (int oldPos : toRemove) {
+            levelLinkSlots.remove(oldPos);
+            deleted.add(new Object[] { "LevelLinkSlot", 200000L + oldPos });
+        }
+        return deleted;
+    }
+
     private Object[] levelLinkStateRow() {
         return new Object[] { 60, new Object[] {
             USER_ID, levelLinkMaxSlot, levelLinkMaxLevel, levelLinkUpperLevel, levelLinkLocked } };
@@ -2012,16 +2071,23 @@ public final class SaveStore {
 
     /** Empty list when the position or character is invalid (fail-closed). */
     public synchronized List<Object[]> setLevelLinkSlot(int position, long charId) {
+        return setLevelLinkSlotWithDelta(position, charId).present;
+    }
+
+    /** Moves a student across slots and returns deleted deltas for any vacated slot. */
+    public synchronized DeltaResult setLevelLinkSlotWithDelta(int position, long charId) {
         CharEntry ch = findCharacter(charId);
-        if (position < 1 || ch == null) return Collections.emptyList();
-        // A student occupies one slot; setting it elsewhere moves it.
-        levelLinkSlots.values().removeIf(v -> v == ch.masterId);
+        if (position < 1 || ch == null) {
+            return new DeltaResult(Collections.emptyList(), Collections.emptyList());
+        }
+        // A student occupies one slot; moving it emits deleted deltas for old positions.
+        List<Object[]> deleted = removeCharacterFromLevelLinkLocked(ch.masterId, position);
         levelLinkSlots.put(position, ch.masterId);
         persistState();
         List<Object[]> present = new ArrayList<>(2);
         present.add(levelLinkSlotRow(position, ch.masterId));
         present.add(levelLinkSyncRow(position, ch.masterId));
-        return present;
+        return new DeltaResult(present, deleted);
     }
 
     /** Returns the removed tag-62 row for the deleted delta, or null. */

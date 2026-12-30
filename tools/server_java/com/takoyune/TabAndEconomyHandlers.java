@@ -351,6 +351,7 @@ final class TabAndEconomyHandlers {
             } catch (Exception ignored) {
             }
             List<Object[]> present = store.levelUpCharacters(pairs);
+            ServerLog.info("LEVELUP", "batch pairs=" + pairs.size() + " present=" + present.size());
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
         }
@@ -370,10 +371,13 @@ final class TabAndEconomyHandlers {
         }
         if ("POST".equals(method) && lower.matches("^/api/character/\\d+/levelup$")) {
             long charId = LocalServer.parseFirstLongInPath(lower);
-            int target = (int) parseLong(qp.get("tolevel"),
+            String toLvRaw = qp.get("tolevel");
+            int target = (int) parseLong(toLvRaw,
                 (long) store.getCharacterLevel(charId) + 1L);
-            Object[] chRow = store.levelUpCharacter(charId, target);
-            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
+            List<Object[]> present = store.levelUpCharacterWithSync(charId, target);
+            ServerLog.info("LEVELUP", "single charId=" + charId + " qpToLevel=" + toLvRaw
+                + " target=" + target + " newLv=" + store.getCharacterLevel(charId)
+                + " present=" + present.size());
             LocalServer.sendMsgPackOk(out, new Object[] { true }, present, new Object[0]);
             return true;
         }
@@ -386,9 +390,11 @@ final class TabAndEconomyHandlers {
         }
         if ("POST".equals(method) && lower.startsWith("/api/character/") && lower.endsWith("/levelreset")) {
             long charId = LocalServer.parseFirstLongInPath(lower);
-            Object[] chRow = store.resetCharacterLevel(charId);
-            Object[] present = chRow != null ? new Object[] { chRow } : new Object[0];
-            LocalServer.sendMsgPackOk(out, new Object[0], present, new Object[0]);
+            SaveStore.DeltaResult res = store.resetCharacterLevelWithSync(charId);
+            if (!res.deleted.isEmpty()) {
+                ServerLog.info("LEVELLINK", "levelReset charId=" + charId + " unlinkedDeleted=" + res.deleted.size());
+            }
+            LocalServer.sendMsgPackOk(out, new Object[0], res.present, res.deleted.toArray());
             return true;
         }
         if ("POST".equals(method) && lower.startsWith("/api/characters/") && lower.endsWith("/present")) {
@@ -436,8 +442,11 @@ final class TabAndEconomyHandlers {
         }
         if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.contains("/set/")) {
             long[] ids = parseTwoLongs(lower);
+            SaveStore.DeltaResult res = store.setLevelLinkSlotWithDelta((int) ids[0], ids[1]);
+            ServerLog.info("LEVELLINK", "set pos=" + ids[0] + " charId=" + ids[1]
+                + " present=" + res.present.size() + " deleted=" + res.deleted.size());
             LocalServer.sendMsgPackOk(out, new Object[] { true },
-                store.setLevelLinkSlot((int) ids[0], ids[1]), new Object[0]);
+                res.present, res.deleted.toArray());
             return true;
         }
         if ("POST".equals(method) && lower.startsWith("/api/character/levellinks/") && lower.endsWith("/remove")) {
@@ -446,8 +455,7 @@ final class TabAndEconomyHandlers {
             ServerLog.info("LEVELLINK", "remove pos=" + position + " removed=" + (removed != null));
             Object[] deleted = removed != null
                 ? new Object[] {
-                    new Object[] { "LevelLinkSlot", 200000L + position },
-                    new Object[] { "LevelLinkSyncLevel", 210000L + position }
+                    new Object[] { "LevelLinkSlot", 200000L + position }
                 }
                 : new Object[0];
             LocalServer.sendMsgPackOk(out, new Object[] { true }, new Object[0], deleted);

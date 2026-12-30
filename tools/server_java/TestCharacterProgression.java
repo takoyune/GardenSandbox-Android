@@ -120,10 +120,37 @@ public class TestCharacterProgression {
             "level link state persists across reload");
         check(!reloaded.levelLinkSlots.containsKey(1), "removed slot stays removed across reload");
 
-        // Level reset really resets and persists.
-        reloaded.resetCharacterLevel(ch.id);
+        // Level reset really resets, unlinks from LevelLink, and persists.
+        reloaded.setLevelLinkSlot(3, ch.id);
+        SaveStore.DeltaResult resetRes = reloaded.resetCharacterLevelWithSync(ch.id);
+        check(!resetRes.deleted.isEmpty(), "level reset emits LevelLink deleted deltas when linked");
+        check(!reloaded.levelLinkSlots.containsValue(ch.masterId), "level reset removes student from LevelLink");
         check(openStore(masterPath, saveFile).getCharacterLevel(ch.id) == 1,
             "level reset persists across reload");
+
+        // Linked student level-up emits Tag 140 sync row; moving emits deleted deltas.
+        SaveStore syncStore = openStore(masterPath, saveFile);
+        syncStore.setLevelLinkSlot(2, ch2.id);
+        List<Object[]> singleUp = syncStore.levelUpCharacterWithSync(ch2.id, 200);
+        check(findRow(singleUp, 140, 210002L) != null
+            && ((Number) findRow(singleUp, 140, 210002L)[2]).intValue() == 200,
+            "levelUpCharacterWithSync emits updated Tag 140");
+        List<Object[]> batchUp = syncStore.levelUpCharacters(Arrays.asList(new long[] { ch2.id, 205 }));
+        check(findRow(batchUp, 140, 210002L) != null
+            && ((Number) findRow(batchUp, 140, 210002L)[2]).intValue() == 205,
+            "levelUpCharacters emits updated Tag 140");
+        SaveStore.DeltaResult moveRes = syncStore.setLevelLinkSlotWithDelta(4, ch2.id);
+        check(moveRes.deleted.size() == 1
+            && "LevelLinkSlot".equals(moveRes.deleted.get(0)[0])
+            && ((Number) moveRes.deleted.get(0)[1]).longValue() == 200002L,
+            "setLevelLinkSlotWithDelta emits deleted LevelLinkSlot delta for moved slot");
+
+        // Emptying all LevelLink slots stays empty across reload.
+        for (int pos : new java.util.ArrayList<>(syncStore.levelLinkSlots.keySet())) {
+            syncStore.removeLevelLinkSlot(pos);
+        }
+        SaveStore emptyReloaded = openStore(masterPath, saveFile);
+        check(emptyReloaded.levelLinkSlots.isEmpty(), "empty levelLinkSlots stays empty across reload");
 
         // Old save without progression sections still loads with defaults,
         // and its existing sections survive the next persist.
