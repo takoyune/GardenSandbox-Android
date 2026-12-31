@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.7 — Game `1.0.82` (2026-12-31)
+
+### Added
+- **Backup Save to Downloads** (Tools menu): exports a validated snapshot of `private_save.json` to the Downloads folder, fail-closed (nothing is written when no valid save exists; a partial file is removed if the write fails). Export only; progress is not changed. Keep the backup file private.
+- **Bundled `.bin` scenes (`1,203` → `1,205`):** added the 2 Swimsuit Uruu scenes (`40008501`, `40008502`) from `GardenSandbox-Scenes` (non-JP), hash-verified against upstream.
+
+### Changed
+- **Dynamic scene mosaic reduced** (animated scenes): mosaic pixelation lowered and the mosaic keyword disabled, matching the uncensored result proven on a tester phone. Still images with censoring baked into the asset are unchanged.
+
+---
+
 ## v1.0.5 — Game `1.0.82` (2026-12-30)
 
 > **Caution:** The 2 new New Year characters (`121303` Dorothea Kirkland and `165301` Claudia Wagner) are missing `Tag 56` (`CharacterSkillMaster`) rows in the current `master_data.bin` (and Claudia's `Tag 66` skill names are still blank). Their **Skills** tab may show the previous character's skills until the official server pushes a refreshed `master_data.bin`.

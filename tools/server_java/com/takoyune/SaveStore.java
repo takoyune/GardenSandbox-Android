@@ -1202,6 +1202,37 @@ public final class SaveStore {
         }
     }
 
+    /**
+     * Fail-closed shape check for a private_save.json snapshot: a JSON object
+     * carrying the sections persistState() always writes. Anything else
+     * (missing, empty, truncated, foreign file) is rejected.
+     */
+    public static boolean isValidSaveSnapshot(byte[] bytes) {
+        if (bytes == null || bytes.length < 2) return false;
+        String text = new String(bytes, StandardCharsets.UTF_8).trim();
+        return text.startsWith("{") && text.endsWith("}")
+            && text.contains("\"readEpisodes\":")
+            && text.contains("\"sceneBranches\":");
+    }
+
+    /**
+     * Returns a validated snapshot of the current save for backup export, or
+     * null when there is no save file or the snapshot fails validation.
+     * Persists first so the snapshot includes the latest in-memory progress;
+     * persistState() replaces the file atomically, so the read below always
+     * sees one complete generation. Never modifies progress.
+     */
+    public synchronized byte[] exportSaveSnapshot() {
+        if (saveFile == null) return null;
+        persistState();
+        try (FileInputStream fis = new FileInputStream(saveFile)) {
+            byte[] bytes = MsgPack.readAllBytes(fis);
+            return isValidSaveSnapshot(bytes) ? bytes : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private static void appendLongs(StringBuilder sb, Set<Long> set) {
         boolean first = true;
         for (Long id : set) {

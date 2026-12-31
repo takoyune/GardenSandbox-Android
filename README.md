@@ -8,7 +8,7 @@
 [![Game Version](https://img.shields.io/badge/Client-1.0.82%20(v96)-blue)](#whats-inside-1082-private)
 [![Price](https://img.shields.io/badge/Price-100%25%20FREE-success)](#notice--takoyune)
 [![Local Server](https://img.shields.io/badge/Local%20Server-127.0.0.1%3A5055-informational)](#features)
-[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C203%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
+[![Scenes](https://img.shields.io/badge/Bundled%20Scenes-1%2C205%20.bin-orange)](https://github.com/takoyune/GardenSandbox-Scenes)
 
 </div>
 
@@ -42,7 +42,7 @@ Runs the **private game server entirely on your Android phone** — no laptop, n
 | **Embedded Server** | Pure-Java HTTP/1.1 + MessagePack (`Lz4BlockArray`) on `127.0.0.1:5055` |
 | **Master Data** | `168,187` rows (`1798515581_1798515581`) |
 | **Unlocked Characters** | `101` (Lv. 100, Max Rarity, Max Affection) |
-| **Unlocked Episodes** | `1,095` unlocked, **`1,203`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED.md), `[Available]` / `[Missing]` labels) |
+| **Unlocked Episodes** | `1,095` unlocked, **`1,205`** `.bin` scene scripts bundled locally ([added list](docs/SCENES_ADDED.md), `[Available]` / `[Missing]` labels) |
 | **User Data Objects** | `7,271` hydrated objects (`26` party slots, `TALK`, `Tweety`, `GachaWish`, `Shop`, `Missions`, `Modules`, `Maze`, etc.) |
 | **Currencies** | `999,999` Gems & `99,999,999` Gold |
 | **Local Persistence** | Atomic JSON save (`readEpisodes`, `sceneBranches`, `locations`, `partyChars`, `exchangeCounts`, `shopBoughtCounts`, `viewedShopProducts`, `gachaWishes`, `charProgress`, `skillLevels`, `actuatorLevels`, `levelLink`, `moduleProgress`, `moduleGears`, `manualEpisodeProgress`) |

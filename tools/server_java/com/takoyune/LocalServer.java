@@ -102,6 +102,20 @@ public final class LocalServer {
         return true;
     }
 
+    /**
+     * Validated snapshot of the save file for the Tools backup export, or
+     * null when the server is not running or no valid save exists yet.
+     * Export only; there is deliberately no import path here.
+     */
+    public static synchronized byte[] exportSaveSnapshot() {
+        if (instance == null || instance.store == null) return null;
+        byte[] snapshot = instance.store.exportSaveSnapshot();
+        if (snapshot != null) {
+            ServerLog.info("ACTION", "exportSaveSnapshot -> " + snapshot.length + " bytes");
+        }
+        return snapshot;
+    }
+
     public static synchronized String getMainQuestStatusSummary() {
         if (instance == null || instance.store == null) return "";
         int[] p = instance.store.getMainQuestProgress();
